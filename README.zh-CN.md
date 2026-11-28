@@ -29,20 +29,22 @@ open .build/StowRow.app
 ```sh
 swift test --disable-xctest
 swift run StowRow --self-check
+xcrun --sdk macosx swift Scripts/probe-menu-bar.swift
+xcrun --sdk macosx swift Scripts/probe-menu-bar.swift --fixture
 ```
 
-自检覆盖预览状态，单元测试覆盖语言选择、持久化、恢复状态和旧版预览数据兼容。旧版「始终折叠」条目会归入「隐藏」。
+探针默认报告当前进程是否有辅助功能授权，以及 PasteNow 和 WPS 云服务是否在运行。已有授权时，它只统计应用暴露的菜单栏操作。`--fixture` 使用探针自行创建的临时状态项和原生菜单，检查 AppKit 可见性和菜单跟踪，不改动其他应用的设置。
 
-要把预览升级为系统菜单栏收纳工具，需要在 macOS 27.2.1（26B131）上单独验证以下项目：
+### Mac mini 实测 · macOS 27.2.1（26B131）
 
-| 验收项目 | 原型状态 |
+| 验收项目 | 实测结果 |
 | --- | --- |
-| 实际收起 PasteNow 和 WPS 云服务的状态图标 | 待验证。当前尚未实现系统图标枚举和收起。 |
-| 点击隐藏条目后打开各应用原生状态菜单 | 待验证。当前条目仅供预览分组。 |
-| 睡眠并唤醒后保留系统图标分组 | 待验证。预览分组持久化和唤醒时的视图切换已有单元测试。 |
-| 失败、暂停或退出时恢复实际图标 | 系统图标恢复待验证。当前预览不会改动系统菜单栏。 |
+| 单元测试与构建 | 6 项单测通过，覆盖语言持久化、旧版分组和预览唤醒状态。应用包构建成功，签名验证和自检通过。 |
+| 探针自建状态项 | AppKit 依次报告显示、隐藏、恢复显示。探针自建的原生菜单进入并退出跟踪。屏幕窗口列表未能独立确认图标外观的变化。 |
+| 第三方图标收起、恢复和原菜单 | 待验证。PasteNow 正在运行，运行列表中未发现 WPS 云服务，探针无辅助功能授权。 |
+| 实际休眠与唤醒 | 待验证。单测在进程内覆盖预览收到唤醒后的状态切换。 |
 
-StowRow 自身的菜单栏按钮使用 [AppKit 公开的状态项 API](https://developer.apple.com/documentation/appkit/nsstatusitem)。[Hidden Bar 1.11.1 发布说明](https://github.com/consolelabs/hidden/releases/tag/v1.11.1) 描述了一种依赖 Apple 私有框架的 macOS 27 实现，当前原型未采用该方案。
+[AppKit 公开的状态项 API](https://developer.apple.com/documentation/appkit/nsstatusitem) 控制 StowRow 自己创建的状态项。第三方图标收起和恢复仍没有经过验证的受支持机制。预览保持系统菜单栏图标原位。
 
 ## 许可
 

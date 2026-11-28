@@ -29,20 +29,22 @@ The lists come from running apps and include the WPS Cloud Service helper when i
 ```sh
 swift test --disable-xctest
 swift run StowRow --self-check
+xcrun --sdk macosx swift Scripts/probe-menu-bar.swift
+xcrun --sdk macosx swift Scripts/probe-menu-bar.swift --fixture
 ```
 
-The self-check exercises preview state. The unit tests cover language selection, persistence, recovery state, and compatibility with the earlier preview. Entries previously set to **Always tucked away** appear under **Hidden**.
+The default probe reports whether its process has Accessibility access and whether PasteNow and WPS Cloud Service are running. With existing access, it counts their exposed menu bar actions without invoking them. `--fixture` uses a temporary status item and native menu created by the probe. It exercises AppKit visibility changes and native menu tracking without changing other apps’ settings.
 
-Promoting the preview to a system menu bar manager requires a separate validation pass on macOS 27.2.1 (26B131):
+### macOS 27.2.1 (26B131) on Mac mini
 
-| Acceptance check | Status in this prototype |
+| Check | Observation |
 | --- | --- |
-| Move the actual PasteNow and WPS Cloud Service status icons out of view | Pending. System icon discovery and hiding are not implemented. |
-| Open each app's original status menu from its hidden entry | Pending. The preview offers group assignment only. |
-| Keep system icon group placement after sleep and wake | Pending. Saved preview assignments and the wake state transition have unit coverage. |
-| Restore the actual icons on failure, pause, or quit | Pending for system icons. The preview performs no system menu bar changes. |
+| Unit tests and build | Six tests passed, including language persistence, legacy groups, and the preview wake transition. The app bundle built and passed signature verification and self-check. |
+| Probe’s own status item | AppKit reported visible, hidden, then restored. The probe’s original native menu entered and exited AppKit tracking. The on-screen window list did not independently confirm icon visibility. |
+| Third-party hide, restore, and original menu | Still unverified. PasteNow was running, WPS Cloud Service was absent from the running application list, and the probe lacked Accessibility authorization. |
+| Physical sleep and wake | Still unverified. The tests exercise the preview's wake transition in process. |
 
-The project uses the public [AppKit status item API](https://developer.apple.com/documentation/appkit/nsstatusitem) for its own menu bar button. The [Hidden Bar 1.11.1 release notes](https://github.com/consolelabs/hidden/releases/tag/v1.11.1) describe a macOS 27 approach that depends on a private Apple framework. That approach is outside the current implementation.
+The public [AppKit status item API](https://developer.apple.com/documentation/appkit/nsstatusitem) controls status items StowRow creates. We have yet to verify a supported way to hide and restore another app’s icon. The preview keeps system menu bar items in place.
 
 ## License
 
