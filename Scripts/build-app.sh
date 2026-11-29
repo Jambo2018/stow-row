@@ -2,13 +2,15 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-swift build
-bin_dir=$(swift build --show-bin-path)
+configuration=${1:-debug}
+swift build --configuration "$configuration"
+bin_dir=$(swift build --configuration "$configuration" --show-bin-path)
 app=".build/StowRow.app"
 
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/StowRow" "$app/Contents/MacOS/StowRow"
 install -m 644 Support/Info.plist "$app/Contents/Info.plist"
+install -m 644 LICENSE "$app/Contents/Resources/LICENSE"
 /usr/bin/codesign --force --sign - "$app"
 /usr/bin/codesign --verify --strict "$app"
 printf '%s\n' "$app"

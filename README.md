@@ -1,6 +1,6 @@
 # StowRow — macOS menu bar manager
 
-[简体中文](README.zh-CN.md) · [Product page](https://jambo2018.github.io/stow-row/en/)
+[简体中文](README.zh-CN.md) · [Product page](https://jambo2018.github.io/stow-row/en/) · [Download preview](https://github.com/Jambo2018/stow-row/releases)
 
 StowRow is a native menu bar manager in development for macOS 27 and later. The current build previews **Always visible** and **Hidden** groups for running apps. Group assignments are stored locally. See the compatibility table below for what has been tested.
 
@@ -13,6 +13,10 @@ Open **System Settings → Menu Bar**. Under **Allow in the Menu Bar**, turn off
 StowRow grew out of using Hidden Bar to tidy the Mac menu bar. macOS 27 changed how the older spacer-based approach worked and prompted a fresh look at the workflow. Hidden Bar’s direct-download build supports hiding icons on macOS 27 and uses its arrow as a boundary for position-based grouping. [Hidden Bar manual](https://github.com/consolelabs/hidden/blob/develop/docs/MANUAL.md#macos-27-direct-download-build)
 
 We wanted to organize apps in a small panel where both groups were visible at once. The intended workflow is to right-click the StowRow icon, drag apps between **Always visible** and **Hidden**, then left-click to hide or reveal the whole hidden group. Groups are saved by app, so changing the order of icons in the menu bar leaves those choices in place.
+
+## Download the preview
+
+[GitHub Releases](https://github.com/Jambo2018/stow-row/releases) publishes a ZIP for Apple silicon Macs running macOS 27 or later. Unzip it to get StowRow.app. A separate SHA-256 checksum is available on the same release page. Preview builds use an ad-hoc signature, so Gatekeeper may block them on first launch.
 
 ## Build the preview from source
 

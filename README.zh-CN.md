@@ -1,6 +1,6 @@
 # StowRow — Mac 菜单栏图标管理工具
 
-[English](README.md) · [产品页](https://jambo2018.github.io/stow-row/)
+[English](README.md) · [产品页](https://jambo2018.github.io/stow-row/) · [下载预览版](https://github.com/Jambo2018/stow-row/releases)
 
 StowRow 是一款面向 macOS 27 及以上版本的原生菜单栏管理工具，目前处于预览阶段。当前版本可以把正在运行的应用分为「常显」和「隐藏」两组，分组保存在本机。已验证的功能见下方实测表。
 
@@ -13,6 +13,10 @@ StowRow 是一款面向 macOS 27 及以上版本的原生菜单栏管理工具�
 StowRow 起于用 Hidden Bar 整理 Mac 菜单栏的经历。macOS 27 改变了旧版靠占位符收起图标的方式，也让我们重新考虑怎么给图标分组。Hidden Bar 的直装版已支持在 macOS 27 收起图标，并允许以箭头为边界按位置分组。 [Hidden Bar 使用手册](https://github.com/consolelabs/hidden/blob/develop/docs/MANUAL.md#macos-27-direct-download-build)
 
 我们想做一个能同时看见两个分组的设置面板。目标交互是右键点开面板，把应用拖入「常显」或「隐藏」，再用左键一键收起或恢复整个隐藏组。分组按应用保存，菜单栏图标调整顺序后仍沿用原来的分组。
+
+## 下载预览版
+
+[GitHub Releases](https://github.com/Jambo2018/stow-row/releases) 提供适用于 Apple 芯片、运行 macOS 27 及以上版本的 ZIP。解压后得到 StowRow.app，发布页另附 SHA-256 校验文件。预览版采用临时签名，首次打开时可能被 Gatekeeper 拦截。
 
 ## 从源码构建预览版
 

@@ -1,0 +1,85 @@
+name: Publish preview
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Support/Info.plist'
+      - 'Scripts/build-app.sh'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: xcode-27
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCHIVE_NAME: StowRow-macos-arm64.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test and build
+        run: |
+          xcodebuild -version
+          swift test --disable-xctest --configuration release
+          Scripts/build-app.sh release
+
+      - name: Package and verify the application
+        run: |
+          package_dir="$RUNNER_TEMP/stowrow-release"
+          unpack_dir=$(mktemp -d "$RUNNER_TEMP/stowrow-unpacked.XXXXXX")
+          mkdir -p "$package_dir"
+          ditto -c -k --sequesterRsrc --keepParent .build/StowRow.app "$package_dir/$ARCHIVE_NAME"
+          ditto -x -k "$package_dir/$ARCHIVE_NAME" "$unpack_dir"
+          app="$unpack_dir/StowRow.app"
+          codesign --verify --strict "$app"
+          lipo -verify_arch arm64 "$app/Contents/MacOS/StowRow"
+          "$app/Contents/MacOS/StowRow" --self-check
+          cd "$package_dir"
+          shasum -a 256 "$ARCHIVE_NAME" > SHA256SUMS
+
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="preview-${GITHUB_SHA:0:12}"
+          package_dir="$RUNNER_TEMP/stowrow-release"
+          archive="$package_dir/$ARCHIVE_NAME"
+          checksums="$package_dir/SHA256SUMS"
+          draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+
+          case "$draft" in
+            true)
+              gh release upload "$tag" "$archive" "$checksums" --clobber --repo "$GITHUB_REPOSITORY"
+              gh release edit "$tag" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+              ;;
+            false)
+              assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort | join(",")')
+              test "$assets" = "SHA256SUMS,$ARCHIVE_NAME"
+              ;;
+            *)
+              notes=$(mktemp "$RUNNER_TEMP/stowrow-notes.XXXXXX")
+              printf 'Built from commit `%s`.\n\nRequires macOS 27 or later on Apple silicon. Unzip the download to get StowRow.app.\n\nThis development preview uses an ad-hoc signature. Gatekeeper may block it on first launch.\n' "$GITHUB_SHA" > "$notes"
+              gh release create "$tag" "$archive" "$checksums" --target "$GITHUB_SHA" \
+                --title "StowRow Preview ${GITHUB_SHA:0:12}" --notes-file "$notes" \
+                --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+              ;;
+          esac
