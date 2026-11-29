@@ -50,7 +50,7 @@ public enum Group: String, CaseIterable {
     }
 }
 
-// App-level assignments for the layout preview.
+// App-level menu bar assignments.
 public struct Layout: Codable, Equatable {
     private var groups: [String: String] = [:]
 
@@ -61,6 +61,10 @@ public struct Layout: Codable, Equatable {
         case Group.tucked.rawValue, "keptOut": return .tucked
         default: return .visible
         }
+    }
+
+    public var hiddenBundleIdentifiers: Set<String> {
+        Set(groups.keys.filter { group(for: $0) == .tucked })
     }
 
     public mutating func move(_ identifier: String, to group: Group) {

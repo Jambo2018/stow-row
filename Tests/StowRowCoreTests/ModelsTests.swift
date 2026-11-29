@@ -37,6 +37,7 @@ struct ModelsTests {
         #expect(layout.group(for: "a") == .visible)
         #expect(layout.group(for: "b") == .tucked)
         #expect(layout.group(for: "c") == .tucked)
+        #expect(layout.hiddenBundleIdentifiers == ["b", "c"])
     }
 
     @Test func languagePersistsWithoutChangingPreviewGroups() throws {

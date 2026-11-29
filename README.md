@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Product page](https://jambo2018.github.io/stow-row/en/) · [Download preview](https://github.com/Jambo2018/stow-row/releases)
 
-StowRow is a native menu bar manager in development for macOS 27 and later. The current build previews **Always visible** and **Hidden** groups for running apps. Group assignments are stored locally. See the compatibility table below for what has been tested.
+StowRow is a menu bar manager for macOS 27 and later. Group app icons into **Always visible** and **Hidden**, then left-click the StowRow icon to hide or show the **Hidden** group. Right-click it to open layout settings. See the [verification results](#macos-2721-26b131-on-mac-mini) for the current build.
 
 ## How to hide menu bar icons on macOS 27
 
@@ -27,16 +27,19 @@ Scripts/build-app.sh
 open .build/StowRow.app
 ```
 
-The script creates and ad-hoc signs a local app bundle in SwiftPM's ignored build directory. The preview starts without requesting Accessibility or Screen Recording access.
+The script creates and ad-hoc signs a local app bundle in SwiftPM's ignored build directory.
 
-## Use the preview
+## Use StowRow
 
-- Open **Always visible** or **Hidden**, select a running app and choose its group. StowRow saves assignments locally by bundle identifier, including assignments for apps that later stop running.
-- **Show All** temporarily puts the entries in a single list. **Show Groups** or a wake notification restores the grouped view.
-- **Pause Preview** shows the same single list and disables group edits. **Resume Preview** restores the grouped view. Pausing survives sleep during the current run and closing StowRow ends the pause.
-- In **Settings · Language**, choose **Follow macOS**, **简体中文**, or **English**. The status icon's tooltip updates immediately and the next menu opening uses the new language. The choice survives a restart and leaves group assignments intact. By default StowRow uses the first supported language in the macOS preferred-language list and falls back to English when none match.
+1. Right-click the StowRow icon. Choose **Allow Menu Bar Access…** and select the Control Center folder shown in the picker. StowRow uses access to that folder to update the per-app switches in **System Settings → Menu Bar**.
+2. Drag app icons between **Always visible** and **Hidden**. Hover over an icon to see the app name, or use its context menu to move it. StowRow saves assignments by bundle identifier.
+3. Left-click the StowRow icon to hide the apps in **Hidden**. Click again to show them. Changes made while the group is hidden apply immediately.
 
-The lists come from running apps and include the WPS Cloud Service helper when it is running. The entries offer preview group assignments only.
+StowRow can change registered third-party app switches. All menu bar icons from the same app share a switch. StowRow records the switches it disables and attempts to restore them on pause, normal quit, and the next launch after an interrupted run. Apps already switched off in macOS stay off.
+
+Use **Language** in the settings panel to choose **Follow macOS**, **简体中文**, or **English**. StowRow saves your language and groups locally. Group assignments come from the settings panel. Position-based grouping in the system menu bar is currently unavailable.
+
+The system preference format is undocumented and may change with macOS. Avoid changing per-app switches in System Settings during a StowRow hide or restore operation.
 
 ## Verify
 
@@ -53,12 +56,10 @@ The default probe reports whether its process has Accessibility access and wheth
 
 | Check | Observation |
 | --- | --- |
-| Unit tests and build | Six tests passed, including language persistence, legacy groups, and the preview wake transition. The app bundle built and passed signature verification and self-check. |
+| Unit tests and build | Tests cover language persistence, legacy groups, the group-list wake transition, and editing menu bar switches in fixture data. |
 | Probe’s own status item | AppKit reported visible, hidden, then restored. The probe’s original native menu entered and exited AppKit tracking. The on-screen window list did not independently confirm icon visibility. |
-| Third-party hide, restore, and original menu | Still unverified. PasteNow was running, WPS Cloud Service was absent from the running application list, and the probe lacked Accessibility authorization. |
+| Third-party hide and restore | Live verification requires the Control Center folder grant in the running app. |
 | Physical sleep and wake | Still unverified. The tests exercise the preview's wake transition in process. |
-
-The public [AppKit status item API](https://developer.apple.com/documentation/appkit/nsstatusitem) controls status items StowRow creates. We have yet to verify a supported way to hide and restore another app’s icon. The preview keeps system menu bar items in place.
 
 ## Acknowledgments
 
