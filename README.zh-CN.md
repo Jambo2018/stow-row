@@ -8,6 +8,12 @@ StowRow 是一款面向 macOS 27 及以上版本的原生菜单栏管理工具�
 
 在 macOS 27 上，打开「系统设置 → 菜单栏」，在「允许在菜单栏显示」下关闭对应应用的开关，即可隐藏它的图标。重新打开开关即可恢复显示。StowRow 的用途是一起收起或恢复一组图标。 [Apple 菜单栏设置指南](https://support.apple.com/zh-cn/guide/mac-help/mchlad96d366/27/mac/27)
 
+## 为什么做 StowRow
+
+StowRow 起于用 Hidden Bar 整理 Mac 菜单栏的经历。macOS 27 改变了旧版靠占位符收起图标的方式，也让我们重新考虑怎么给图标分组。Hidden Bar 的直装版已支持在 macOS 27 收起图标，并允许以箭头为边界按位置分组。 [Hidden Bar 使用手册](https://github.com/consolelabs/hidden/blob/develop/docs/MANUAL.md#macos-27-direct-download-build)
+
+我们想做一个能同时看见两个分组的设置面板。目标交互是右键点开面板，把应用拖入「常显」或「隐藏」，再用左键一键收起或恢复整个隐藏组。分组按应用保存，菜单栏图标调整顺序后仍沿用原来的分组。
+
 ## 从源码构建预览版
 
 使用 macOS 27 或更新版本，以及对应 macOS 27 的 Apple 命令行开发工具。在项目目录中运行：
@@ -50,6 +56,15 @@ xcrun --sdk macosx swift Scripts/probe-menu-bar.swift --fixture
 
 [AppKit 公开的状态项 API](https://developer.apple.com/documentation/appkit/nsstatusitem) 控制 StowRow 自己创建的状态项。第三方图标收起和恢复仍没有经过验证的受支持机制。预览保持系统菜单栏图标原位。
 
+## 鸣谢
+
+- **Hidden Bar（Console Labs）** 是项目的起点，也为 macOS 27 上如何收起和恢复图标提供了参考。 [项目仓库](https://github.com/consolelabs/hidden)
+- **Katazuke（Wada Digital Lab）** 启发了菜单栏的一键入口。 [产品官网](https://en.wadadigitallab.com/katazuke/mac)
+- **BarFold** 启发了图标的常显与隐藏分组。
+- **MenuBarHider** 的实验性系统设置模式，为研究 macOS 逐应用的菜单栏显示开关提供了技术参考。 [实现说明](https://github.com/happy666End/MenuBarHider#hiding-methods)
+
+也感谢 macOS 27 兼容性调研中查阅过的其他项目。 [Thaw](https://github.com/thaw-app/Thaw) · [Cornice](https://github.com/SnowDrit/Cornice#macos-27) · [ellipsis](https://github.com/ronny/ellipsis) · [Stash](https://github.com/brentc22/stash)
+
 ## 许可
 
-[MIT](LICENSE)。StowRow 使用原创 Swift 代码，运行时使用 macOS 自带的 SF Symbols，项目未打包第三方依赖或素材。一键入口取意于 Katazuke，常显与隐藏两组取意于 BarFold。
+[MIT](LICENSE)。StowRow 使用原创 Swift 代码，运行时使用 macOS 自带的 SF Symbols，项目未打包第三方依赖或素材。

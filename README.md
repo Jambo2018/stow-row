@@ -8,6 +8,12 @@ StowRow is a native menu bar manager in development for macOS 27 and later. The 
 
 Open **System Settings → Menu Bar**. Under **Allow in the Menu Bar**, turn off the switch for an app to hide its icon. Turn the switch back on to show the icon again. StowRow is designed for switching a group of icons together. [Apple’s menu bar settings guide](https://support.apple.com/en-asia/guide/mac-help/mchlad96d366/mac)
 
+## Why we built StowRow
+
+StowRow grew out of using Hidden Bar to tidy the Mac menu bar. macOS 27 changed how the older spacer-based approach worked and prompted a fresh look at the workflow. Hidden Bar’s direct-download build supports hiding icons on macOS 27 and uses its arrow as a boundary for position-based grouping. [Hidden Bar manual](https://github.com/consolelabs/hidden/blob/develop/docs/MANUAL.md#macos-27-direct-download-build)
+
+We wanted to organize apps in a small panel where both groups were visible at once. The intended workflow is to right-click the StowRow icon, drag apps between **Always visible** and **Hidden**, then left-click to hide or reveal the whole hidden group. Groups are saved by app, so changing the order of icons in the menu bar leaves those choices in place.
+
 ## Build the preview from source
 
 Use macOS 27 or later with the Apple command-line developer tools for macOS 27. From the project directory:
@@ -50,6 +56,15 @@ The default probe reports whether its process has Accessibility access and wheth
 
 The public [AppKit status item API](https://developer.apple.com/documentation/appkit/nsstatusitem) controls status items StowRow creates. We have yet to verify a supported way to hide and restore another app’s icon. The preview keeps system menu bar items in place.
 
+## Acknowledgments
+
+- **Hidden Bar (Console Labs)** provided the original hide-and-reveal workflow and a reference for macOS 27 compatibility. [Project](https://github.com/consolelabs/hidden)
+- **Katazuke (Wada Digital Lab)** inspired the one-click menu bar entry point. [Website](https://en.wadadigitallab.com/katazuke/mac)
+- **BarFold** inspired separating icons into visible and hidden groups.
+- **MenuBarHider** provided a technical reference for the system’s per-app menu bar switches through its experimental System Settings method. [Implementation notes](https://github.com/happy666End/MenuBarHider#hiding-methods)
+
+Thanks also to the projects we consulted while researching macOS 27 compatibility. [Thaw](https://github.com/thaw-app/Thaw) · [Cornice](https://github.com/SnowDrit/Cornice#macos-27) · [ellipsis](https://github.com/ronny/ellipsis) · [Stash](https://github.com/brentc22/stash)
+
 ## License
 
-[MIT](LICENSE). StowRow contains original Swift code, uses macOS-provided SF Symbols at runtime, and bundles no third-party dependencies or assets. Katazuke inspired the one-click entry point and BarFold inspired the two-group layout.
+[MIT](LICENSE). StowRow contains original Swift code, uses macOS-provided SF Symbols at runtime, and bundles no third-party dependencies or assets.
