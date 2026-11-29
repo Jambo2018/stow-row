@@ -1,6 +1,6 @@
 # StowRow — macOS menu bar manager
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Product page](https://jambo2018.github.io/stow-row/en/)
 
 StowRow is a native menu bar manager in development for macOS 27 and later. The current build previews **Always visible** and **Hidden** groups for running apps. Group assignments are stored locally. See the compatibility table below for what has been tested.
 

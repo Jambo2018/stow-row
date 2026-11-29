@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StowRow — Mac 菜单栏图标隐藏工具</title>
+  <meta name="description" content="StowRow 是一款面向 macOS 27 的开源菜单栏图标管理工具。了解如何用常显和隐藏分组整理 Mac 菜单栏，并查看中英文开发版截图。">
+  <link rel="canonical" href="https://jambo2018.github.io/stow-row/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://jambo2018.github.io/stow-row/">
+  <link rel="alternate" hreflang="en" href="https://jambo2018.github.io/stow-row/en/">
+  <link rel="alternate" hreflang="x-default" href="https://jambo2018.github.io/stow-row/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="StowRow — Mac 菜单栏图标隐藏工具">
+  <meta property="og:description" content="StowRow 是一款面向 macOS 27 的开源菜单栏图标管理工具。了解如何用常显和隐藏分组整理 Mac 菜单栏，并查看中英文开发版截图。">
+  <meta property="og:url" content="https://jambo2018.github.io/stow-row/">
+  <meta property="og:image" content="https://jambo2018.github.io/stow-row/assets/layout-zh.png">
+  <meta property="og:image:alt" content="StowRow 开发版的浅色菜单栏布局窗口，左侧为常显图标，右侧为隐藏图标。">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <link rel="stylesheet" href="./assets/site.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/","description":"StowRow 是一款面向 macOS 27 的开源菜单栏图标管理工具。了解如何用常显和隐藏分组整理 Mac 菜单栏，并查看中英文开发版截图。","inLanguage":"zh-Hans","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"Development preview","image":"https://jambo2018.github.io/stow-row/assets/layout-zh.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE"}</script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="header">
+    <nav class="nav wrap" aria-label="主导航">
+      <a class="wordmark" href="./"><span class="mark" aria-hidden="true"></span>StowRow</a>
+      <div class="nav-links">
+        <a class="nav-section" href="#workflow">使用方式</a>
+        <a class="nav-section" href="#about">项目缘起</a>
+        <a href="en/" lang="en" hreflang="en">English</a>
+        <a href="https://github.com/Jambo2018/stow-row">GitHub</a>
+      </div>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div>
+          <p class="status">macOS 27+ · 开发预览</p>
+          <h1 id="hero-title">收起不常用的<br> 菜单栏图标</h1>
+          <p>把应用分到「常显」和「隐藏」。要用的时候，点一下 StowRow，让收起的那组图标回来。</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/Jambo2018/stow-row">在 GitHub 查看项目</a>
+            <a href="#workflow">查看操作</a>
+          </div>
+        </div>
+        <figure class="screen-stage">
+          <a href="./assets/layout-zh.png">
+            <img src="./assets/layout-zh.png" width="1360" height="984" alt="StowRow 开发版的浅色菜单栏布局窗口，左侧为常显图标，右侧为隐藏图标。" fetchpriority="high">
+          </a>
+          <figcaption>开发版设置面板 · 示例应用</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="workflow wrap" id="workflow" aria-labelledby="workflow-title">
+      <div>
+        <h2 id="workflow-title">分组设一次，日常点一下</h2>
+        <p class="section-intro">这是开发版设置面板里的操作方式。</p>
+        <ol class="steps">
+          <li><h3>打开设置面板</h3><p>右键点菜单栏上的 StowRow 图标。</p></li>
+          <li><h3>拖动应用图标</h3><p>在「常显」和「隐藏」之间拖动，悬停可看应用名。分组按应用保存在本机。</p></li>
+          <li><h3>收起或恢复</h3><p>左键切换隐藏组。设置面板也提供对应的按钮。</p></li>
+        </ol>
+      </div>
+      <figure class="detail-shot">
+        <a href="./assets/collapsed-zh.png">
+          <img src="./assets/collapsed-zh.png" width="1360" height="984" alt="StowRow 开发版深色设置窗口，显示常显组、隐藏组和「显示已收起图标」按钮。" loading="lazy">
+        </a>
+        <figcaption>开发版恢复按钮 · 示例应用</figcaption>
+      </figure>
+    </section>
+    <section class="project" id="about" aria-labelledby="project-title">
+      <div class="wrap">
+        <div>
+          <h2 id="project-title">当前可以体验什么</h2>
+          <p>公开仓库提供可从源码构建的分组预览。上面的截图来自开发中的设置面板，使用示例应用。macOS 上第三方图标的实际收起和恢复仍在验证。</p>
+          <a href="https://github.com/Jambo2018/stow-row/blob/master/README.zh-CN.md#从源码构建预览版">查看源码构建说明</a>
+        </div>
+        <div>
+          <h2>从 Hidden Bar 的使用习惯出发</h2>
+          <p>StowRow 保留一键收起和恢复的习惯，让用户在同一个面板里看见并编辑两个分组。Katazuke 启发了一键入口，BarFold 启发了分组方式。</p>
+          <a href="https://github.com/Jambo2018/stow-row/blob/master/README.zh-CN.md#鸣谢">阅读项目缘起与鸣谢</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer wrap">
+    <p><strong>StowRow</strong><span>一个原生 Swift 菜单栏工具。</span></p>
+    <a href="https://github.com/Jambo2018/stow-row/blob/master/LICENSE">MIT 许可</a>
+  </footer>
+</body>
+</html>

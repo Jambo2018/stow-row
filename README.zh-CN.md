@@ -1,6 +1,6 @@
 # StowRow — Mac 菜单栏图标管理工具
 
-[English](README.md)
+[English](README.md) · [产品页](https://jambo2018.github.io/stow-row/)
 
 StowRow 是一款面向 macOS 27 及以上版本的原生菜单栏管理工具，目前处于预览阶段。当前版本可以把正在运行的应用分为「常显」和「隐藏」两组，分组保存在本机。已验证的功能见下方实测表。
 
