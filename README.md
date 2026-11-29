@@ -1,10 +1,14 @@
-# StowRow
+# StowRow — macOS menu bar manager
 
 [简体中文](README.zh-CN.md)
 
-StowRow is a native macOS menu bar prototype. Click its tray icon to group running apps into **Always visible** and **Hidden**. These labels describe StowRow's preview. StowRow currently leaves the system menu bar as it is.
+StowRow is a native menu bar manager in development for macOS 27 and later. The current build previews **Always visible** and **Hidden** groups for running apps. Group assignments are stored locally. See the compatibility table below for what has been tested.
 
-## Build and run
+## How to hide menu bar icons on macOS 27
+
+Open **System Settings → Menu Bar**. Under **Allow in the Menu Bar**, turn off the switch for an app to hide its icon. Turn the switch back on to show the icon again. StowRow is designed for switching a group of icons together. [Apple’s menu bar settings guide](https://support.apple.com/en-asia/guide/mac-help/mchlad96d366/mac)
+
+## Build the preview from source
 
 Use macOS 27 or later with the Apple command-line developer tools for macOS 27. From the project directory:
 
