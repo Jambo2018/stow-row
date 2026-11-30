@@ -4,6 +4,15 @@
 
 StowRow 是一款面向 macOS 27 及以上版本的菜单栏管理工具。把应用图标分为「常显」和「隐藏」两组，左键点击 StowRow 图标即可切换隐藏组的收起和显示，右键打开布局设置。当前构建的测试情况见 [Mac mini 实测](#mac-mini-实测--macos-272126b131)。
 
+## 界面截图
+
+设置面板在 StowRow 菜单栏图标下方打开。以下浅色和深色截图使用示例应用。
+
+<p>
+  <img src="docs/assets/layout-zh.png" width="300" alt="浅色设置面板，上方为常显组，下方为隐藏组，底部有登录时启动复选框。">
+  <img src="docs/assets/layout-dark-zh.png" width="300" alt="深色设置面板，上方为常显组，下方为隐藏组，底部有登录时启动复选框。">
+</p>
+
 ## Mac 菜单栏图标太多怎么办
 
 在 macOS 27 上，打开「系统设置 → 菜单栏」，在「允许在菜单栏显示」下关闭对应应用的开关，即可隐藏它的图标。重新打开开关即可恢复显示。StowRow 的用途是一起收起或恢复一组图标。 [Apple 菜单栏设置指南](https://support.apple.com/zh-cn/guide/mac-help/mchlad96d366/27/mac/27)
@@ -39,7 +48,7 @@ git tag "$tag"
 git push origin "refs/tags/$tag"
 ```
 
-工作流会构建该标签指向的提交，并把应用 ZIP 和 SHA-256 校验文件添加到同名的 GitHub 预发布版本。推送分支只更新源码。
+工作流会构建该标签指向的提交，并把应用 ZIP 和 SHA-256 校验文件添加到 GitHub 预发布版本。发布标题使用标签名称。
 
 ## 使用 StowRow
 

@@ -4,6 +4,15 @@
 
 StowRow is a menu bar manager for macOS 27 and later. Group app icons into **Always visible** and **Hidden**, then left-click the StowRow icon to hide or show the **Hidden** group. Right-click it to open layout settings. See the [verification results](#macos-2721-26b131-on-mac-mini) for the current build.
 
+## Screenshots
+
+The settings panel opens below the StowRow menu bar icon. These light and dark previews use sample apps.
+
+<p>
+  <img src="docs/assets/layout-en.png" width="300" alt="Light settings panel with Always visible above Hidden and a Launch at Login checkbox.">
+  <img src="docs/assets/layout-dark-en.png" width="300" alt="Dark settings panel with Always visible above Hidden and a Launch at Login checkbox.">
+</p>
+
 ## How to hide menu bar icons on macOS 27
 
 Open **System Settings → Menu Bar**. Under **Allow in the Menu Bar**, turn off the switch for an app to hide its icon. Turn the switch back on to show the icon again. StowRow is designed for switching a group of icons together. [Apple’s menu bar settings guide](https://support.apple.com/en-asia/guide/mac-help/mchlad96d366/mac)
@@ -39,7 +48,7 @@ git tag "$tag"
 git push origin "refs/tags/$tag"
 ```
 
-The workflow builds the commit named by the pushed tag and attaches the app ZIP and SHA-256 checksums to that tag’s GitHub prerelease. A push to a branch updates source code only.
+The workflow builds the commit named by the pushed tag and attaches the app ZIP and SHA-256 checksums to a GitHub prerelease titled with the tag name.
 
 ## Use StowRow
 

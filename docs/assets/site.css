@@ -38,13 +38,13 @@ h1 { font-size: clamp(2.55rem, 5.35vw, 4.95rem); line-height: 1.06; letter-spaci
 .actions a { min-block-size: 2.75rem; display: inline-flex; align-items: center; font-weight: 650; }
 .button { border-radius: .68rem; background: var(--blue); color: white; padding: .7rem 1.05rem; text-decoration: none; }
 .button:hover { background: #1535ac; }
-.screen-stage { background: radial-gradient(ellipse at 12% 100%, #3d60a2, #1e3559 62%, #142643); padding: clamp(.85rem, 2.6vw, 2.03rem); border-radius: 1.45rem; position: relative; }
+.screen-stage { justify-self: center; width: min(100%, 26.5rem); background: radial-gradient(ellipse at 12% 100%, #3d60a2, #1e3559 62%, #142643); padding: clamp(.85rem, 2.6vw, 2.03rem); border-radius: 1.45rem; position: relative; }
 .screen-stage a, .detail-shot a { display: block; border-radius: .75rem; }
 .screen-stage a:focus-visible { outline-color: #d5e2ff; }
 .screen-stage img, .detail-shot img { width: 100%; border-radius: .75rem; box-shadow: 0 16px 48px #08163266; }
-figcaption { margin-top: .85rem; font-size: .875rem; }
+figcaption { margin-top: .85rem; font-size: .875rem; text-align: center; }
 .screen-stage figcaption { color: #edf3ff; }
-.detail-shot { align-self: center; min-width: 0; }
+.detail-shot { justify-self: center; width: min(100%, 22.5rem); }
 .detail-shot img { box-shadow: 0 16px 48px #182b5827; }
 .detail-shot figcaption { color: var(--muted); }
 .workflow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr); align-items: center; gap: clamp(2rem, 6.8vw, 6rem); padding-block: clamp(3.1rem, 7vw, 6.4rem); }
