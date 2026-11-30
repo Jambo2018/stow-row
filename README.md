@@ -29,6 +29,18 @@ open .build/StowRow.app
 
 The script creates and ad-hoc signs a local app bundle in SwiftPM's ignored build directory.
 
+## Publish a tagged preview
+
+Tag the commit you want to build, then push that tag to GitHub.
+
+```sh
+tag="preview-$(git rev-parse --short=12 HEAD)"
+git tag "$tag"
+git push origin "refs/tags/$tag"
+```
+
+The workflow builds the commit named by the pushed tag and attaches the app ZIP and SHA-256 checksums to that tag’s GitHub prerelease. A push to a branch updates source code only.
+
 ## Use StowRow
 
 1. Right-click the StowRow icon to open the panel below it. Click outside the panel or press Esc to dismiss it. When access is needed, choose **Allow Menu Bar Access…** and select the Control Center folder shown in the picker. StowRow uses access to that folder to update the per-app switches in **System Settings → Menu Bar**.

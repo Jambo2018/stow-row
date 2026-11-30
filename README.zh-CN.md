@@ -29,6 +29,18 @@ open .build/StowRow.app
 
 脚本在 SwiftPM 忽略的构建目录中生成应用包并进行本地临时签名。
 
+## 通过标签发布预览版
+
+在本地给要构建的提交打标签，然后把这个标签推送到 GitHub。
+
+```sh
+tag="preview-$(git rev-parse --short=12 HEAD)"
+git tag "$tag"
+git push origin "refs/tags/$tag"
+```
+
+工作流会构建该标签指向的提交，并把应用 ZIP 和 SHA-256 校验文件添加到同名的 GitHub 预发布版本。推送分支只更新源码。
+
 ## 使用 StowRow
 
 1. 右键点击 StowRow 图标，面板会在图标下方展开。点击面板外部或按 Esc 可关闭。需要授权时，选择「授权控制菜单栏…」，确认选择器中的 Control Center 文件夹。StowRow 通过该文件夹访问「系统设置 → 菜单栏」的逐应用显示开关。

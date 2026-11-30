@@ -1,29 +1,20 @@
-name: Publish preview
+name: Publish tagged preview
 
 on:
   push:
-    branches: [master]
-    paths:
-      - '.github/workflows/release.yml'
-      - 'Package.swift'
-      - 'Package.resolved'
-      - 'Sources/**'
-      - 'Tests/**'
-      - 'Support/Info.plist'
-      - 'Scripts/build-app.sh'
-      - 'LICENSE'
+    tags: ['**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: preview-${{ github.sha }}
+  group: preview-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/master'
+    if: startsWith(github.ref, 'refs/tags/') && github.event.deleted != true
     runs-on: xcode-27
     timeout-minutes: 20
     defaults:
@@ -35,6 +26,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Verify the tagged checkout
+        run: |
+          tagged_commit=$(git rev-parse --verify "${GITHUB_REF}^{commit}")
+          test "$tagged_commit" = "$(git rev-parse HEAD)"
+          test "$tagged_commit" = "$(git rev-parse --verify "${GITHUB_SHA}^{commit}")"
 
       - name: Test and build
         run: |
@@ -60,7 +57,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="preview-${GITHUB_SHA:0:12}"
+          tag="$GITHUB_REF_NAME"
+          commit=$(git rev-parse HEAD)
           package_dir="$RUNNER_TEMP/stowrow-release"
           archive="$package_dir/$ARCHIVE_NAME"
           checksums="$package_dir/SHA256SUMS"
@@ -77,9 +75,9 @@ jobs:
               ;;
             *)
               notes=$(mktemp "$RUNNER_TEMP/stowrow-notes.XXXXXX")
-              printf 'Built from commit `%s`.\n\nRequires macOS 27 or later on Apple silicon. Unzip the download to get StowRow.app.\n\nThis development preview uses an ad-hoc signature. Gatekeeper may block it on first launch.\n' "$GITHUB_SHA" > "$notes"
-              gh release create "$tag" "$archive" "$checksums" --target "$GITHUB_SHA" \
-                --title "StowRow Preview ${GITHUB_SHA:0:12}" --notes-file "$notes" \
+              printf 'Built from tag `%s` (commit `%s`).\n\nRequires macOS 27 or later on Apple silicon. Unzip the download to get StowRow.app.\n\nThis development preview uses an ad-hoc signature. Gatekeeper may block it on first launch.\n' "$tag" "$commit" > "$notes"
+              gh release create "$tag" "$archive" "$checksums" --verify-tag \
+                --title "StowRow Preview ${tag#preview-}" --notes-file "$notes" \
                 --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
               ;;
           esac
