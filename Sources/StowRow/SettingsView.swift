@@ -12,18 +12,13 @@ struct SettingsApplication: Identifiable {
 
 struct SettingsView: View {
     let language: Language
-    let preference: LanguagePreference
+    let launchesAtLogin: Bool
     let apps: [SettingsApplication]
     let hasAccess: Bool
-    let isCollapsed: Bool
-    let isPaused: Bool
-    let canCollapse: Bool
     let message: String?
     let move: (String, StowRowCore.Group) -> Bool
-    let setLanguage: (LanguagePreference) -> Void
+    let requestLaunchAtLogin: (Bool) -> Void
     let requestAccess: () -> Void
-    let toggleVisibility: () -> Void
-    let togglePause: () -> Void
     let quit: () -> Void
 
     private func t(_ english: String, _ chinese: String) -> String {
@@ -31,7 +26,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(t("Menu Bar Layout", "菜单栏布局"))
                     .font(.title2.weight(.semibold))
@@ -43,20 +38,17 @@ struct SettingsView: View {
             }
 
             if !hasAccess {
-                HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
                     Label(t("Allow access to switch menu bar visibility.", "授权后可切换菜单栏图标的显示状态。"),
                           systemImage: "folder.badge.gearshape")
-                    Spacer()
                     Button(t("Allow Menu Bar Access…", "授权控制菜单栏…"), action: requestAccess)
                 }
                 .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary, in: .rect(cornerRadius: 8))
             }
 
-            HStack(alignment: .top, spacing: 14) {
-                column(.visible)
-                column(.tucked)
-            }
+            stackedGroups
 
             if let message {
                 Text(message)
@@ -68,53 +60,64 @@ struct SettingsView: View {
             Divider()
 
             HStack(spacing: 12) {
-                Picker(t("Language", "语言"), selection: Binding(get: { preference }, set: setLanguage)) {
-                    Text(t("Follow macOS", "跟随 macOS")).tag(LanguagePreference.system)
-                    Text("简体中文").tag(LanguagePreference.simplifiedChinese)
-                    Text("English").tag(LanguagePreference.english)
-                }
-                .fixedSize()
+                Toggle(t("Launch at Login", "登录时启动"),
+                       isOn: Binding(get: { launchesAtLogin }, set: requestLaunchAtLogin))
+                    .toggleStyle(.checkbox)
 
                 Spacer()
 
-                Menu {
-                    Button(isPaused ? t("Resume Managing Icons", "恢复管理图标") : t("Pause Managing Icons", "暂停管理图标"),
-                           action: togglePause)
-                    Button(t("Quit StowRow", "退出 StowRow"), action: quit)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .accessibilityLabel(t("More Actions", "更多操作"))
-                }
-                .menuIndicator(.hidden)
-                .fixedSize()
-
-                Button(isCollapsed ? t("Show Hidden Icons", "显示已收起图标") : t("Hide Selected Icons", "收起所选图标"),
-                       action: toggleVisibility)
-                .disabled(!hasAccess || (!isCollapsed && (!canCollapse || isPaused)))
+                Button(t("Quit", "退出"), action: quit)
             }
         }
-        .padding(20)
-        .frame(minWidth: 520, minHeight: 360)
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func column(_ group: StowRowCore.Group) -> some View {
-        SettingsColumn(
+    private var stackedGroups: some View {
+        let visible = apps.filter { $0.group == .visible }
+        let hidden = apps.filter { $0.group == .tucked }
+        let spacing: CGFloat = 10
+
+        return GeometryReader { proxy in
+            let availableHeight = max(0, proxy.size.height - spacing)
+            let width = proxy.size.width
+            let minimum = min(availableHeight / 2, SettingsGroup.preferredHeight(appCount: 1, width: width))
+            let visibleHeight = SettingsGroup.preferredHeight(appCount: visible.count, width: width)
+            let hiddenHeight = SettingsGroup.preferredHeight(appCount: hidden.count, width: width)
+            let preferredTop = availableHeight * visibleHeight / (visibleHeight + hiddenHeight)
+            let topHeight = min(max(minimum, preferredTop), availableHeight - minimum)
+
+            VStack(spacing: spacing) {
+                group(.visible, apps: visible).frame(height: topHeight)
+                group(.tucked, apps: hidden).frame(height: availableHeight - topHeight)
+            }
+        }
+    }
+
+    private func group(_ group: StowRowCore.Group, apps: [SettingsApplication]) -> some View {
+        SettingsGroup(
             title: group.title(language),
             emptyTitle: t("Drop apps here", "将应用拖到这里"),
-            apps: apps.filter { $0.group == group },
+            apps: apps,
             group: group,
             otherGroup: group == .visible ? .tucked : .visible,
             moveLabel: group == .visible ? t("Move to Hidden", "移到隐藏") : t("Move to Always Visible", "移到常显"),
             disabledLabel: t("Off in macOS", "系统已关闭"),
             move: { id, group in
-                guard apps.contains(where: { $0.id == id }) else { return false }
+                guard self.apps.contains(where: { $0.id == id }) else { return false }
                 return move(id, group)
             }
         )
     }
 }
 
-private struct SettingsColumn: View {
+private struct SettingsGroup: View {
+    private static let headerHeight: CGFloat = 36
+
+    static func preferredHeight(appCount: Int, width: CGFloat) -> CGFloat {
+        headerHeight + 1 + SettingsApplicationGrid.preferredHeight(appCount: appCount, width: width)
+    }
+
     let title: String
     let emptyTitle: String
     let apps: [SettingsApplication]
@@ -135,7 +138,7 @@ private struct SettingsColumn: View {
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .frame(height: Self.headerHeight)
 
             Divider()
 

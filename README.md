@@ -31,13 +31,13 @@ The script creates and ad-hoc signs a local app bundle in SwiftPM's ignored buil
 
 ## Use StowRow
 
-1. Right-click the StowRow icon. Choose **Allow Menu Bar Access…** and select the Control Center folder shown in the picker. StowRow uses access to that folder to update the per-app switches in **System Settings → Menu Bar**.
+1. Right-click the StowRow icon to open the panel below it. Click outside the panel or press Esc to dismiss it. When access is needed, choose **Allow Menu Bar Access…** and select the Control Center folder shown in the picker. StowRow uses access to that folder to update the per-app switches in **System Settings → Menu Bar**.
 2. Drag app icons between **Always visible** and **Hidden**. Hover over an icon to see the app name, or use its context menu to move it. StowRow saves assignments by bundle identifier.
 3. Left-click the StowRow icon to hide the apps in **Hidden**. Click again to show them. Changes made while the group is hidden apply immediately.
 
-StowRow can change registered third-party app switches. All menu bar icons from the same app share a switch. StowRow records the switches it disables and attempts to restore them on pause, normal quit, and the next launch after an interrupted run. Apps already switched off in macOS stay off.
+Each app appears once in the layout. Embedded helpers share their main app’s icon and group. StowRow applies that group to the registered menu bar switches for the main app and its helpers. StowRow records the switches it disables and attempts to restore them when you click Quit and on the next launch after an interrupted run. Apps already switched off in macOS stay off.
 
-Use **Language** in the settings panel to choose **Follow macOS**, **简体中文**, or **English**. StowRow saves your language and groups locally. Group assignments come from the settings panel. Position-based grouping in the system menu bar is currently unavailable.
+The interface follows the macOS preferred language list and supports English and Simplified Chinese. Use **Launch at Login** to add or remove StowRow from macOS login items. Both changes require confirmation. StowRow saves your groups locally. Group assignments come from the settings panel. Position-based grouping in the system menu bar is currently unavailable.
 
 The system preference format is undocumented and may change with macOS. Avoid changing per-app switches in System Settings during a StowRow hide or restore operation.
 
@@ -56,7 +56,7 @@ The default probe reports whether its process has Accessibility access and wheth
 
 | Check | Observation |
 | --- | --- |
-| Unit tests and build | Tests cover language persistence, legacy groups, the group-list wake transition, and editing menu bar switches in fixture data. |
+| Unit tests and build | Tests cover system language selection, saved groups, the group-list wake transition, and editing menu bar switches in fixture data. |
 | Probe’s own status item | AppKit reported visible, hidden, then restored. The probe’s original native menu entered and exited AppKit tracking. The on-screen window list did not independently confirm icon visibility. |
 | Third-party hide and restore | Live verification requires the Control Center folder grant in the running app. |
 | Physical sleep and wake | Still unverified. The tests exercise the preview's wake transition in process. |

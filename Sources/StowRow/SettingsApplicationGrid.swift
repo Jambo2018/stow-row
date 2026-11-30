@@ -14,20 +14,32 @@ struct SettingsApplicationGrid: NSViewRepresentable {
     private static let dragType = NSPasteboard.PasteboardType("io.github.jambo2018.stowrow.application")
     private static let tileIdentifier = NSUserInterfaceItemIdentifier("applicationIcon")
 
+    private static let iconSide: CGFloat = 42
+    private static let iconSpacing: CGFloat = 6
+    private static let gridInset: CGFloat = 10
+
+    static func preferredHeight(appCount: Int, width: CGFloat) -> CGFloat {
+        let columns = max(1, Int((width - 2 * gridInset + iconSpacing) / (iconSide + iconSpacing)))
+        let rows = max(1, (appCount + columns - 1) / columns)
+        return 2 * gridInset + CGFloat(rows) * iconSide + CGFloat(rows - 1) * iconSpacing
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let layout = GridLayout()
-        layout.itemSize = NSSize(width: 42, height: 42)
-        layout.minimumInteritemSpacing = 6
-        layout.minimumLineSpacing = 6
-        layout.sectionInset = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        layout.itemSize = NSSize(width: Self.iconSide, height: Self.iconSide)
+        layout.minimumInteritemSpacing = Self.iconSpacing
+        layout.minimumLineSpacing = Self.iconSpacing
+        layout.sectionInset = NSEdgeInsets(top: Self.gridInset, left: Self.gridInset,
+                                           bottom: Self.gridInset, right: Self.gridInset)
 
         let grid = ApplicationGrid()
         grid.collectionViewLayout = layout
         grid.dataSource = context.coordinator
         grid.delegate = context.coordinator
         grid.itemMenu = { [weak coordinator = context.coordinator] in coordinator?.menu(for: $0) }
+        grid.itemName = { [weak coordinator = context.coordinator] in coordinator?.name(for: $0) }
         grid.backgroundColors = [.clear]
         grid.isSelectable = true
         grid.autoresizingMask = [.width]
@@ -36,16 +48,18 @@ struct SettingsApplicationGrid: NSViewRepresentable {
         grid.setDraggingSourceOperationMask(.move, forLocal: true)
         grid.setDraggingSourceOperationMask([], forLocal: false)
 
-        let scroll = NSScrollView()
+        let scroll = NameScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.documentView = grid
+        scroll.installNameBubble()
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.grid = self
+        (scroll as? NameScrollView)?.hideName()
         let grid = scroll.documentView as? NSCollectionView
         grid?.setAccessibilityLabel(title)
         grid?.reloadData()
@@ -62,15 +76,188 @@ struct SettingsApplicationGrid: NSViewRepresentable {
         }
     }
 
-    private final class ApplicationGrid: NSCollectionView {
+    final class Panel: NSPanel {
+        fileprivate let applicationGrids = NSHashTable<ApplicationGrid>.weakObjects()
+        private var outsideClickMonitor: Any?
+
+        override var canBecomeKey: Bool { true }
+        override var canBecomeMain: Bool { false }
+
+        func present() {
+            makeKeyAndOrderFront(nil)
+            orderFrontRegardless()
+            if outsideClickMonitor == nil {
+                outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+                    matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+                ) { [weak self] _ in
+                    self?.dismissIfClickedOutside(at: NSEvent.mouseLocation)
+                }
+            }
+        }
+
+        func dismissIfClickedOutside(at point: NSPoint) {
+            if isVisible, attachedSheet == nil, !frame.contains(point) {
+                orderOut(nil)
+            }
+        }
+
+        override func orderOut(_ sender: Any?) {
+            if let outsideClickMonitor {
+                NSEvent.removeMonitor(outsideClickMonitor)
+                self.outsideClickMonitor = nil
+            }
+            super.orderOut(sender)
+        }
+
+        override func cancelOperation(_ sender: Any?) {
+            if attachedSheet == nil { orderOut(sender) }
+        }
+
+        override func sendEvent(_ event: NSEvent) {
+            if event.type == .keyDown, event.charactersIgnoringModifiers == "\u{1B}", attachedSheet == nil {
+                cancelOperation(nil)
+                return
+            }
+            if event.type == .mouseMoved {
+                for grid in applicationGrids.allObjects where grid.window === self {
+                    grid.showName(for: event)
+                }
+            }
+            super.sendEvent(event)
+        }
+    }
+
+    fileprivate final class ApplicationGrid: NSCollectionView {
         var itemMenu: ((Int) -> NSMenu?)?
+        var itemName: ((Int) -> String?)?
+        private var hoverArea: NSTrackingArea?
+        private var nameScrollView: NameScrollView? { enclosingScrollView as? NameScrollView }
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            (window as? Panel)?.applicationGrids.add(self)
+        }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let hoverArea { removeTrackingArea(hoverArea) }
+            let area = NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+                owner: self, userInfo: nil
+            )
+            addTrackingArea(area)
+            hoverArea = area
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            if event.trackingArea === hoverArea { showName(for: event) }
+            else { super.mouseEntered(with: event) }
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            if event.trackingArea === hoverArea { nameScrollView?.hideName() }
+            else { super.mouseExited(with: event) }
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            nameScrollView?.hideName()
+            super.mouseDown(with: event)
+        }
+
+        func showName(for event: NSEvent) {
+            let point = convert(event.locationInWindow, from: nil)
+            guard visibleRect.contains(point), let indexPath = indexPathForItem(at: point),
+                  let name = itemName?(indexPath.item), let tile = item(at: indexPath)?.view else {
+                nameScrollView?.hideName()
+                return
+            }
+            nameScrollView?.showName(name, nextTo: tile)
+        }
+
         override func menu(for event: NSEvent) -> NSMenu? {
+            nameScrollView?.hideName()
             let point = convert(event.locationInWindow, from: nil)
             guard let indexPath = indexPathForItem(at: point) else { return nil }
             return itemMenu?(indexPath.item)
+        }
+    }
+
+    private final class NameScrollView: NSScrollView {
+        // Draw the name in the panel so it also works without activating StowRow.
+        private final class NameLabel: NSTextField {
+            override var allowsVibrancy: Bool { false }
+        }
+
+        private final class NameBubble: NSView {
+            override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        }
+
+        private let nameBubble = NameBubble()
+        private let nameLabel = NameLabel(wrappingLabelWithString: "")
+        private let horizontalPadding: CGFloat = 6
+        private let verticalPadding: CGFloat = 3
+
+        func installNameBubble() {
+            nameLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            nameLabel.alignment = .center
+            nameLabel.setAccessibilityElement(false)
+            nameBubble.wantsLayer = true
+            nameBubble.layer?.cornerRadius = 5
+            nameBubble.layer?.borderWidth = 1
+            nameBubble.isHidden = true
+            nameBubble.addSubview(nameLabel)
+            addSubview(nameBubble, positioned: .above, relativeTo: nil)
+            updateColors()
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            updateColors()
+        }
+
+        private func updateColors() {
+            // Layer colors are fixed when assigned. Resolve them with the panel's appearance.
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                nameLabel.textColor = NSColor(cgColor: NSColor.labelColor.cgColor) ?? .labelColor
+                nameBubble.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+                nameBubble.layer?.borderColor = NSColor.separatorColor.cgColor
+            }
+        }
+
+        override func reflectScrolledClipView(_ clipView: NSClipView) {
+            super.reflectScrolledClipView(clipView)
+            hideName()
+        }
+
+        func hideName() {
+            nameBubble.isHidden = true
+        }
+
+        func showName(_ name: String, nextTo tile: NSView) {
+            let tileFrame = convert(tile.bounds, from: tile)
+            let viewport = convert(contentView.bounds, from: contentView).insetBy(dx: 4, dy: 4)
+            let horizontalInsets = 2 * horizontalPadding
+            let verticalInsets = 2 * verticalPadding
+            guard viewport.width > horizontalInsets, viewport.height > verticalInsets else {
+                hideName()
+                return
+            }
+
+            nameLabel.stringValue = name
+            nameLabel.preferredMaxLayoutWidth = 0
+            let width = min(nameLabel.intrinsicContentSize.width + horizontalInsets, viewport.width)
+            nameLabel.preferredMaxLayoutWidth = width - horizontalInsets
+            let height = min(nameLabel.intrinsicContentSize.height + verticalInsets, viewport.height)
+            let x = min(max(tileFrame.midX - width / 2, viewport.minX), viewport.maxX - width)
+            let below = isFlipped ? tileFrame.maxY + 3 : tileFrame.minY - height - 3
+            let above = isFlipped ? tileFrame.minY - height - 3 : tileFrame.maxY + 3
+            let maxY = viewport.maxY - height
+            let y = below >= viewport.minY && below <= maxY ? below : above
+            nameBubble.frame = NSRect(x: x, y: min(max(y, viewport.minY), maxY), width: width, height: height)
+            nameLabel.frame = nameBubble.bounds.insetBy(dx: horizontalPadding, dy: verticalPadding)
+            nameBubble.isHidden = false
         }
     }
 
@@ -106,7 +293,6 @@ struct SettingsApplicationGrid: NSViewRepresentable {
         func configure(_ app: SettingsApplication, disabledLabel: String, moveLabel: String, move: @escaping () -> Bool) {
             imageView?.image = app.icon ?? NSImage(systemSymbolName: "app", accessibilityDescription: nil)
             imageView?.alphaValue = app.isDisabledInSystemSettings ? 0.45 : 1
-            view.toolTip = app.isDisabledInSystemSettings ? "\(app.name)\n\(disabledLabel)" : app.name
             view.setAccessibilityLabel(app.name)
             view.setAccessibilityValue(app.isDisabledInSystemSettings ? disabledLabel : nil)
             view.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: moveLabel, handler: move)])
@@ -157,6 +343,12 @@ struct SettingsApplicationGrid: NSViewRepresentable {
             guard let source = info.draggingSource as? ApplicationGrid, source !== collectionView,
                   source.window === collectionView.window else { return nil }
             return info.draggingPasteboard.string(forType: SettingsApplicationGrid.dragType)
+        }
+
+        func name(for index: Int) -> String? {
+            guard grid.apps.indices.contains(index) else { return nil }
+            let app = grid.apps[index]
+            return app.isDisabledInSystemSettings ? "\(app.name) · \(grid.disabledLabel)" : app.name
         }
 
         func menu(for index: Int) -> NSMenu? {

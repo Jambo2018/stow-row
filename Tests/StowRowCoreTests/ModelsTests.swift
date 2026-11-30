@@ -4,18 +4,13 @@ import Testing
 
 struct ModelsTests {
     @Test func localePriorityAndFallback() {
-        #expect(LanguagePreference.system.language(preferred: ["ja-JP", "zh-Hans"]) == .simplifiedChinese)
-        #expect(LanguagePreference.system.language(preferred: ["en-GB", "zh-CN"]) == .english)
-        #expect(LanguagePreference.system.language(preferred: ["zh_Hant_TW"]) == .english)
-        #expect(LanguagePreference.system.language(preferred: ["zh-HK"]) == .english)
-        #expect(LanguagePreference.system.language(preferred: ["zh-Hans-HK"]) == .simplifiedChinese)
-        #expect(LanguagePreference.system.language(preferred: ["fr-FR"]) == .english)
-        #expect(LanguagePreference.system.language(preferred: []) == .english)
-    }
-
-    @Test func explicitOverride() {
-        #expect(LanguagePreference.english.language(preferred: ["zh-Hans-CN"]) == .english)
-        #expect(LanguagePreference.simplifiedChinese.language(preferred: ["en-US"]) == .simplifiedChinese)
+        #expect(Language.system(preferred: ["ja-JP", "zh-Hans"]) == .simplifiedChinese)
+        #expect(Language.system(preferred: ["en-GB", "zh-CN"]) == .english)
+        #expect(Language.system(preferred: ["zh_Hant_TW"]) == .english)
+        #expect(Language.system(preferred: ["zh-HK"]) == .english)
+        #expect(Language.system(preferred: ["zh-Hans-HK"]) == .simplifiedChinese)
+        #expect(Language.system(preferred: ["fr-FR"]) == .english)
+        #expect(Language.system(preferred: []) == .english)
     }
 
     @Test func movePersistAndResetStayIndependent() throws {
@@ -40,26 +35,19 @@ struct ModelsTests {
         #expect(layout.hiddenBundleIdentifiers == ["b", "c"])
     }
 
-    @Test func languagePersistsWithoutChangingPreviewGroups() throws {
+    @Test func layoutPersistsWithAnOlderLanguageSetting() throws {
         let suite = "app.stowrow.tests." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
+        defaults.set("simplifiedChinese", forKey: "language")
         let prefs = Preferences(defaults: defaults)
-        #expect(prefs.language == .system)
         var layout = prefs.layout
         layout.move("cn.wps.wpscloudsvr", to: .tucked)
         prefs.layout = layout
-        prefs.language = .simplifiedChinese
 
         let reopened = Preferences(defaults: try #require(UserDefaults(suiteName: suite)))
-        #expect(reopened.language == .simplifiedChinese)
         #expect(reopened.layout == layout)
-        reopened.language = .english
-        #expect(prefs.language == .english)
-        reopened.language = .system
-        #expect(prefs.language == .system)
-        #expect(prefs.layout == layout)
     }
 
     @Test func showAllAndPauseHandleWake() {

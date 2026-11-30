@@ -1,38 +1,27 @@
 import Foundation
 
-public enum LanguagePreference: String, CaseIterable {
-    case system, simplifiedChinese, english
-
-    public func language(preferred: [String]) -> Language {
-        switch self {
-        case .simplifiedChinese:
-            return .simplifiedChinese
-        case .english:
-            return .english
-        case .system:
-            for identifier in preferred {
-                let parts = identifier.lowercased()
-                    .replacingOccurrences(of: "_", with: "-").split(separator: "-")
-                switch parts.first {
-                case "en":
-                    return .english
-                case "zh":
-                    if parts.contains("hans") { return .simplifiedChinese }
-                    if !parts.contains("hant"), !parts.contains("tw"),
-                       !parts.contains("hk"), !parts.contains("mo") {
-                        return .simplifiedChinese
-                    }
-                default:
-                    continue
-                }
-            }
-            return .english
-        }
-    }
-}
-
 public enum Language: Equatable {
     case simplifiedChinese, english
+
+    public static func system(preferred identifiers: [String]) -> Language {
+        for identifier in identifiers {
+            let parts = identifier.lowercased()
+                .replacingOccurrences(of: "_", with: "-").split(separator: "-")
+            switch parts.first {
+            case "en":
+                return .english
+            case "zh":
+                if parts.contains("hans") { return .simplifiedChinese }
+                if !parts.contains("hant"), !parts.contains("tw"),
+                   !parts.contains("hk"), !parts.contains("mo") {
+                    return .simplifiedChinese
+                }
+            default:
+                continue
+            }
+        }
+        return .english
+    }
 
     public func string(_ english: String, _ chinese: String) -> String {
         self == .simplifiedChinese ? chinese : english
@@ -75,6 +64,19 @@ public struct Layout: Codable, Equatable {
         }
     }
 
+    public func group(for family: ApplicationFamily) -> Group {
+        if groups[family.identifier] != nil { return group(for: family.identifier) }
+        return family.members.contains { group(for: $0) == .tucked } ? .tucked : .visible
+    }
+
+    public mutating func move(_ family: ApplicationFamily, to group: Group) {
+        for identifier in family.members where identifier != family.identifier {
+            groups.removeValue(forKey: identifier)
+        }
+        // Keep explicit app choices even if a legacy helper is discovered later.
+        groups[family.identifier] = group.rawValue
+    }
+
     public mutating func reset() {
         groups.removeAll()
     }
@@ -105,15 +107,6 @@ public struct Preferences {
 
     public init(defaults: UserDefaults) {
         self.defaults = defaults
-    }
-
-    public var language: LanguagePreference {
-        get {
-            defaults.string(forKey: "language").flatMap(LanguagePreference.init(rawValue:)) ?? .system
-        }
-        nonmutating set {
-            defaults.set(newValue.rawValue, forKey: "language")
-        }
     }
 
     public var layout: Layout {

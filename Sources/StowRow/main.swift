@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import StowRowCore
 import SwiftUI
 
@@ -6,24 +7,33 @@ private final class App: NSObject, NSApplicationDelegate {
     private let preferences = Preferences(defaults: UserDefaults(suiteName: "app.stowrow.prototype")!)
     private let visibility = MenuBarVisibility()
     private var status: NSStatusItem?
-    private var settingsWindow: NSWindow?
+    private var settingsWindow: SettingsApplicationGrid.Panel?
     private var settingsHost: NSHostingController<SettingsView>?
     private var settingsMessage: String?
-    private var preference = LanguagePreference.system
+    private let loginItem: LaunchAtLogin
     private var layout = Layout()
-    private var isPaused = false
 
-    private var language: Language { preference.language(preferred: Locale.preferredLanguages) }
+    private var language: Language { Language.system(preferred: Locale.preferredLanguages) }
+
+    init(loginItem: LaunchAtLogin = .system) {
+        self.loginItem = loginItem
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        preference = preferences.language
         layout = preferences.layout
         try? visibility.restore()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.target = self
-        item.button?.action = #selector(statusClicked)
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        if let button = item.button {
+            button.target = self
+            button.action = #selector(statusClicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseDown])
+
+            let settingsView = StatusItemSettingsView(frame: button.bounds)
+            settingsView.autoresizingMask = [.width, .height]
+            settingsView.openSettings = { [weak self] in self?.openSettingsAfterStatusClick() }
+            button.addSubview(settingsView)
+        }
         status = item
         updateStatusButton()
 
@@ -45,9 +55,7 @@ private final class App: NSObject, NSApplicationDelegate {
         guard let button = status?.button else { return }
         let collapsed = visibility.hasChangesToRestore
         let label: String
-        if isPaused {
-            label = t("StowRow · Paused", "StowRow · 已暂停")
-        } else if collapsed {
+        if collapsed {
             label = t("StowRow · Show hidden icons", "StowRow · 显示已收起图标")
         } else {
             label = t("StowRow · Hide selected icons", "StowRow · 收起所选图标")
@@ -59,30 +67,34 @@ private final class App: NSObject, NSApplicationDelegate {
     }
 
     @objc private func statusClicked() {
-        let event = NSApp.currentEvent
-        if event?.type == .rightMouseUp || event?.type == .rightMouseDown ||
-            event?.modifierFlags.contains(.control) == true {
-            showSettings()
+        if StatusItemSettingsView.isSettingsClick(NSApp.currentEvent,
+                                                 controlPressed: NSEvent.modifierFlags.contains(.control)) {
+            openSettingsAfterStatusClick()
         } else {
             toggleVisibility()
         }
     }
 
-    private func toggleVisibility() {
-        guard !isPaused else {
-            showSettings()
-            return
+    private func openSettingsAfterStatusClick() {
+        let clickLocation = NSEvent.mouseLocation
+        DispatchQueue.main.async { [weak self] in
+            self?.showSettings(clickLocation: clickLocation)
         }
+    }
+
+    private func toggleVisibility() {
         settingsMessage = nil
         do {
             if visibility.hasChangesToRestore {
                 try visibility.restore()
             } else {
-                let selected = layout.hiddenBundleIdentifiers.filter(canManage)
-                guard !selected.isEmpty else {
+                guard !layout.hiddenBundleIdentifiers.isEmpty else {
                     showSettings()
                     return
                 }
+                let registered = try visibility.states()
+                let entries = applicationEntries(registered: registered)
+                let selected = hiddenSwitches(in: entries, layout: layout, registered: registered)
                 if try visibility.hide(selected) == 0 {
                     settingsMessage = t("Choose an app whose icon is enabled in macOS.", "请选择一个在系统设置中已打开菜单栏图标的应用。")
                     showSettings()
@@ -99,33 +111,99 @@ private final class App: NSObject, NSApplicationDelegate {
         id != Bundle.main.bundleIdentifier && !id.hasPrefix("com.apple.")
     }
 
-    private func settingsApplications(registered: [String: Bool]?, managed: Set<String>) -> [SettingsApplication] {
+    private struct ApplicationEntry {
+        let url: URL
+        var family: ApplicationFamily
+    }
+
+    private func owner(for identifier: String, locatedAt url: URL?, locate: (String) -> URL?) -> (String, URL)? {
+        let outerURL = url.flatMap { ApplicationFamily.outerApplicationURL(containing: $0.resolvingSymlinksInPath()) }
+        let outerID = outerURL.flatMap { Bundle(url: $0)?.bundleIdentifier }
+        if let outerURL, let outerID, outerID != identifier {
+            return (outerID, outerURL)
+        }
+
+        // Launch Services can report an embedded helper without its bundle path.
+        let knownOwners: [String]
+        switch identifier {
+        case "com.tencent.flue.WeChatAppEx", "com.tencent.xinWeChat.WeChatHelper", "com.tencent.xinWeChat.xplayer":
+            knownOwners = ["com.tencent.xinWeChat"]
+        case "cn.wps.wpscloudsvr", "cn.wps.wpslaunchhelper":
+            knownOwners = ["com.kingsoft.wpsoffice.mac", "com.kingsoft.wpsoffice.mac.global"]
+        default:
+            guard let outerURL, let outerID else { return nil }
+            return (outerID, outerURL)
+        }
+
+        for ownerID in knownOwners {
+            if let ownerURL = locate(ownerID), Bundle(url: ownerURL)?.bundleIdentifier == ownerID {
+                return (ownerID, ownerURL)
+            }
+        }
+        return nil
+    }
+
+    private func applicationEntries(registered: [String: Bool]?) -> [ApplicationEntry] {
         let workspace = NSWorkspace.shared
         var running: [String: NSRunningApplication] = [:]
         for app in workspace.runningApplications {
-            guard let id = app.bundleIdentifier, canManage(id) else { continue }
-            if registered != nil || app.activationPolicy == .regular || app.activationPolicy == .accessory ||
-                id == "cn.wps.wpscloudsvr" {
-                running[id] = app
+            guard let identifier = app.bundleIdentifier, canManage(identifier) else { continue }
+            if running[identifier]?.bundleURL == nil {
+                running[identifier] = app
             }
         }
-        let registeredIDs = registered.map { Set($0.keys.filter(canManage)) }
-        let identifiers = (registeredIDs ?? Set(running.keys)).union(layout.hiddenBundleIdentifiers.filter(canManage))
-        return identifiers.compactMap { id -> SettingsApplication? in
-            let app = running[id]
-            let url = app?.bundleURL ?? workspace.urlForApplication(withBundleIdentifier: id)
-            guard app != nil || url != nil || layout.group(for: id) == .tucked else { return nil }
-            let icon = app?.icon ?? url.map { workspace.icon(forFile: $0.path) }
-            let name: String
-            if id == "cn.wps.wpscloudsvr" {
-                name = t("WPS Cloud Service", "WPS 云服务")
-            } else {
-                name = app?.localizedName
-                    ?? url.map { $0.deletingPathExtension().lastPathComponent }
-                    ?? id
+        func locate(_ identifier: String) -> URL? {
+            running[identifier]?.bundleURL
+                ?? workspace.urlForApplication(withBundleIdentifier: identifier)
+                ?? running[identifier]?.executableURL
+        }
+        let candidates = registered.map { Set($0.keys) } ?? Set(running.compactMap { identifier, app in
+            app.activationPolicy == .prohibited ? nil : identifier
+        })
+
+        var entries: [String: ApplicationEntry] = [:]
+        let identifiers = candidates.union(layout.hiddenBundleIdentifiers)
+        for identifier in identifiers where canManage(identifier) {
+            guard let (ownerID, ownerURL) = owner(for: identifier, locatedAt: locate(identifier), locate: locate),
+                  canManage(ownerID) else { continue }
+            if entries[ownerID] == nil {
+                entries[ownerID] = ApplicationEntry(url: ownerURL, family: ApplicationFamily(identifier: ownerID))
             }
-            return SettingsApplication(id: id, name: name, icon: icon, group: layout.group(for: id),
-                                       isDisabledInSystemSettings: registered?[id] == false && !managed.contains(id))
+            entries[ownerID]?.family.members.insert(identifier)
+        }
+        return Array(entries.values)
+    }
+
+    private func hiddenSwitches(in entries: [ApplicationEntry], layout: StowRowCore.Layout, registered: [String: Bool]) -> Set<String> {
+        var selected = Set<String>()
+        for entry in entries where layout.group(for: entry.family) == .tucked {
+            selected.formUnion(entry.family.registeredMembers(in: registered))
+        }
+        return selected
+    }
+
+    private func settingsApplications(_ entries: [ApplicationEntry], registered: [String: Bool]?,
+                                      managed: Set<String>) -> [SettingsApplication] {
+        entries.map { entry in
+            let app = NSRunningApplication.runningApplications(withBundleIdentifier: entry.family.identifier).first
+            let bundle = Bundle(url: entry.url)
+            let name: String
+            switch entry.family.identifier {
+            case "com.kingsoft.wpsoffice.mac", "com.kingsoft.wpsoffice.mac.global":
+                name = "WPS Office"
+            case "com.tencent.xinWeChat":
+                name = t("WeChat", "微信")
+            default:
+                name = app?.localizedName
+                    ?? bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+                    ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
+                    ?? entry.url.deletingPathExtension().lastPathComponent
+            }
+            let switches = entry.family.registeredMembers(in: registered ?? [:])
+            let disabled = !switches.isEmpty && switches.allSatisfy { registered?[$0] == false && !managed.contains($0) }
+            return SettingsApplication(id: entry.family.identifier, name: name,
+                                       icon: NSWorkspace.shared.icon(forFile: entry.url.path),
+                                       group: layout.group(for: entry.family), isDisabledInSystemSettings: disabled)
         }.sorted { lhs, rhs in
             let order = lhs.name.localizedStandardCompare(rhs.name)
             return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
@@ -135,51 +213,105 @@ private final class App: NSObject, NSApplicationDelegate {
     private func makeSettingsView() -> SettingsView {
         let registered = try? visibility.states()
         let managed = (try? visibility.recordedIdentifiers()) ?? []
-        let canCollapse = layout.hiddenBundleIdentifiers.contains { canManage($0) && registered?[$0] == true }
+        let entries = applicationEntries(registered: registered)
+        let loginStatus = loginItem.status()
+        let approvalMessage = loginStatus == .requiresApproval
+            ? t("Allow StowRow in System Settings → General → Login Items & Extensions.",
+                "请在「系统设置 → 通用 → 登录项与扩展」中允许 StowRow。")
+            : nil
         return SettingsView(
             language: language,
-            preference: preference,
-            apps: settingsApplications(registered: registered, managed: managed),
+            launchesAtLogin: LaunchAtLogin.isSelected(loginStatus),
+            apps: settingsApplications(entries, registered: registered, managed: managed),
             hasAccess: registered != nil,
-            isCollapsed: visibility.hasChangesToRestore,
-            isPaused: isPaused,
-            canCollapse: canCollapse,
-            message: settingsMessage ?? (isPaused ? t("Menu bar management is paused.", "菜单栏管理已暂停。") : nil),
+            message: settingsMessage ?? approvalMessage,
             move: { [weak self] in self?.move($0, to: $1) ?? false },
-            setLanguage: { [weak self] in self?.setLanguage($0) },
+            requestLaunchAtLogin: { [weak self] in self?.confirmLaunchAtLogin($0) },
             requestAccess: { [weak self] in self?.requestFolderAccess() },
-            toggleVisibility: { [weak self] in self?.toggleVisibility() },
-            togglePause: { [weak self] in self?.togglePause() },
             quit: { NSApp.terminate(nil) }
         )
     }
 
-    private func showSettings() {
+    private func settingsFrame(clickLocation: NSPoint?) -> NSRect? {
+        let buttonLocation = status?.button.flatMap { button -> NSPoint? in
+            guard let window = button.window else { return nil }
+            let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+            return NSPoint(x: rect.midX, y: rect.midY)
+        }
+        let screens = NSScreen.screens
+        func menuBarScreen(for point: NSPoint?) -> NSScreen? {
+            guard let point else { return nil }
+            return screens.first {
+                SettingsPanelPlacement.isMenuBarPoint(point, on: $0.frame, visibleFrame: $0.visibleFrame)
+            }
+        }
+
+        let clickScreen = menuBarScreen(for: clickLocation)
+        let buttonScreen = menuBarScreen(for: buttonLocation)
+        guard let screen = clickScreen ?? buttonScreen ?? NSScreen.main ?? screens.first else { return nil }
+        let anchorX: CGFloat?
+        if let clickLocation, clickScreen != nil {
+            if let buttonLocation, buttonScreen === clickScreen, abs(buttonLocation.x - clickLocation.x) < 24 {
+                anchorX = buttonLocation.x
+            } else {
+                anchorX = clickLocation.x
+            }
+        } else {
+            anchorX = buttonLocation.flatMap { buttonScreen == nil ? nil : $0.x }
+        }
+        return SettingsPanelPlacement.frame(size: NSSize(width: 360, height: 552),
+                                            in: screen.visibleFrame, anchorX: anchorX)
+    }
+
+    private func showSettings(clickLocation: NSPoint? = nil) {
+        guard let frame = settingsFrame(clickLocation: clickLocation) else { return }
         if let settingsWindow, let settingsHost {
             settingsHost.rootView = makeSettingsView()
             settingsWindow.title = t("StowRow Settings", "StowRow 设置")
-            settingsWindow.makeKeyAndOrderFront(nil)
-            settingsWindow.orderFrontRegardless()
+            settingsWindow.setFrame(frame, display: true)
+            settingsWindow.present()
             return
         }
 
         let host = NSHostingController(rootView: makeSettingsView())
-        let window = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 460),
-            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
-            backing: .buffered, defer: false
+        host.sizingOptions = []
+        let material = NSVisualEffectView()
+        material.material = .popover
+        material.blendingMode = .behindWindow
+        material.state = .active
+        material.wantsLayer = true
+        material.layer?.cornerRadius = 16
+        material.layer?.masksToBounds = true
+
+        let content = NSViewController()
+        content.view = material
+        content.addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        material.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: material.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: material.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: material.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: material.bottomAnchor)
+        ])
+
+        let window = SettingsApplicationGrid.Panel(
+            contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
         window.title = t("StowRow Settings", "StowRow 设置")
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
-        window.contentViewController = host
-        window.minSize = NSSize(width: 540, height: 400)
-        window.setContentSize(NSSize(width: 680, height: 460))
-        window.center()
+        window.acceptsMouseMovedEvents = true
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = true
+        window.level = .floating
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.contentViewController = content
+        window.setFrame(frame, display: true)
         settingsHost = host
         settingsWindow = window
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        window.present()
     }
 
     private func refresh() {
@@ -191,13 +323,17 @@ private final class App: NSObject, NSApplicationDelegate {
     }
 
     private func move(_ id: String, to group: StowRowCore.Group) -> Bool {
-        guard canManage(id), layout.group(for: id) != group else { return false }
+        let registered = try? visibility.states()
+        let entries = applicationEntries(registered: registered)
+        guard let family = entries.first(where: { $0.family.identifier == id })?.family,
+              layout.group(for: family) != group else { return false }
         var updated = layout
-        updated.move(id, to: group)
+        updated.move(family, to: group)
         settingsMessage = nil
         do {
             if visibility.hasChangesToRestore {
-                _ = try visibility.hide(updated.hiddenBundleIdentifiers.filter(canManage))
+                guard let registered else { throw MenuBarVisibility.Failure.accessRequired }
+                _ = try visibility.hide(hiddenSwitches(in: entries, layout: updated, registered: registered))
             }
             layout = updated
             preferences.layout = layout
@@ -210,11 +346,39 @@ private final class App: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func setLanguage(_ chosen: LanguagePreference) {
-        preference = chosen
-        preferences.language = chosen
-        settingsMessage = nil
-        refresh()
+    private func confirmLaunchAtLogin(_ enabled: Bool) {
+        guard let window = settingsWindow, window.attachedSheet == nil else { return }
+        guard enabled != LaunchAtLogin.isSelected(loginItem.status()) else {
+            refresh()
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = enabled
+            ? t("Launch StowRow at login?", "登录时自动启动 StowRow？")
+            : t("Stop launching StowRow at login?", "关闭 StowRow 登录时启动？")
+        alert.informativeText = enabled
+            ? t("StowRow will open automatically when you log in to your Mac.",
+                "登录这台 Mac 时，StowRow 将自动打开。")
+            : t("You can open StowRow from Applications whenever you need it.",
+                "需要时，你仍可从「应用程序」打开 StowRow。")
+        alert.addButton(withTitle: enabled ? t("Enable", "开启") : t("Disable", "关闭"))
+        alert.addButton(withTitle: t("Cancel", "取消")).keyEquivalent = "\u{1B}"
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self else { return }
+            if response == .alertFirstButtonReturn {
+                self.settingsMessage = nil
+                do {
+                    try self.loginItem.setEnabled(enabled)
+                } catch {
+                    self.settingsMessage = self.t(
+                        "Couldn’t change login behavior. Check System Settings → General → Login Items & Extensions.",
+                        "未能更改登录时启动设置。请检查「系统设置 → 通用 → 登录项与扩展」。"
+                    )
+                }
+            }
+            self.refresh()
+        }
     }
 
     private func requestFolderAccess() {
@@ -239,17 +403,6 @@ private final class App: NSObject, NSApplicationDelegate {
             }
             self.refresh()
         }
-    }
-
-    private func togglePause() {
-        settingsMessage = nil
-        do {
-            try visibility.restore()
-            isPaused.toggle()
-        } catch {
-            reportVisibilityError()
-        }
-        refresh()
     }
 
     private func reportVisibilityError() {
@@ -289,7 +442,7 @@ if CommandLine.arguments.dropFirst() == ["--self-check"] {
     mode.toggleShowAll()
     guard layout.group(for: "example.preview-only") == .tucked,
           !mode.showsGroups,
-          LanguagePreference.system.language(preferred: ["zh-Hans-CN"]) == .simplifiedChinese else { exit(1) }
+          Language.system(preferred: ["zh-Hans-CN"]) == .simplifiedChinese else { exit(1) }
     mode.togglePause()
     mode.didWake()
     guard !mode.canMoveItems, layout.group(for: "example.preview-only") == .tucked else { exit(1) }
