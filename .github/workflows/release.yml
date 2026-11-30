@@ -67,7 +67,7 @@ jobs:
           case "$draft" in
             true)
               gh release upload "$tag" "$archive" "$checksums" --clobber --repo "$GITHUB_REPOSITORY"
-              gh release edit "$tag" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+              gh release edit "$tag" --title "$tag" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
               ;;
             false)
               assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort | join(",")')
@@ -77,7 +77,7 @@ jobs:
               notes=$(mktemp "$RUNNER_TEMP/stowrow-notes.XXXXXX")
               printf 'Built from tag `%s` (commit `%s`).\n\nRequires macOS 27 or later on Apple silicon. Unzip the download to get StowRow.app.\n\nThis development preview uses an ad-hoc signature. Gatekeeper may block it on first launch.\n' "$tag" "$commit" > "$notes"
               gh release create "$tag" "$archive" "$checksums" --verify-tag \
-                --title "StowRow Preview ${tag#preview-}" --notes-file "$notes" \
+                --title "$tag" --notes-file "$notes" \
                 --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
               ;;
           esac
