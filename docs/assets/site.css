@@ -22,9 +22,7 @@ h1, h2, h3, p, figure, ol { margin: 0; }
 .header { border-bottom: 1px solid var(--line); background: #fbfcffee; }
 .nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 4.9rem; }
 .wordmark { display: inline-flex; align-items: center; gap: .7rem; text-decoration: none; font-size: 1.2rem; font-weight: 750; letter-spacing: -.03em; color: var(--navy); }
-.mark { position: relative; display: grid; place-items: center; width: 1.95rem; height: 1.95rem; border-radius: .58rem; background: #2848c9; }
-.mark::before { content: ""; width: .87rem; height: .6rem; border: 2px solid #fff; border-radius: .14rem .14rem .28rem .28rem; transform: translateY(.07rem); }
-.mark::after { content: ""; position: absolute; width: .33rem; height: 2px; margin-top: -.04rem; background: #fff; }
+.mark { width: 1.95rem; height: 1.95rem; background: url("./favicon.png") center / contain no-repeat; }
 .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: clamp(.75rem, 2.85vw, 2rem); }
 .nav-links a { text-decoration: none; min-block-size: 2.75rem; display: inline-flex; align-items: center; font-size: .925rem; color: var(--muted); }
 .nav-links a:hover { color: var(--blue); text-decoration: underline; }
@@ -55,6 +53,9 @@ h2 { font-size: clamp(1.75rem, 3.3vw, 2.7rem); line-height: 1.15; letter-spacing
 .steps li { padding: .9rem 0; border-top: 1px solid var(--line); }
 .steps h3 { font-size: 1.075rem; line-height: 1.3; letter-spacing: -.015em; }
 .steps p { color: var(--muted); margin-top: .25rem; }
+.menu-bar-preview { width: min(100%, 224px); margin-top: .85rem; }
+.menu-bar-preview img { border: 1px solid var(--line); border-radius: .5rem; }
+.menu-bar-preview figcaption { margin-top: .45rem; color: var(--muted); }
 .project { background: var(--pale); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .project .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.7rem, 6vw, 5rem); padding-block: clamp(2.7rem, 5.4vw, 4.5rem); }
 .project p { color: var(--muted); margin-block: .9rem .68rem; max-width: 34rem; }

@@ -60,8 +60,8 @@ private final class App: NSObject, NSApplicationDelegate {
         } else {
             label = t("StowRow · Hide selected icons", "StowRow · 收起所选图标")
         }
-        button.image = NSImage(systemSymbolName: collapsed ? "tray" : "tray.full", accessibilityDescription: label)
-        button.title = button.image == nil ? "StowRow" : ""
+        button.image = collapsed ? StatusItemIcon.collapsed : StatusItemIcon.expanded
+        button.imagePosition = .imageOnly
         button.toolTip = label + t(" · Right-click for settings", " · 右键打开设置")
         button.setAccessibilityLabel(label)
     }
@@ -103,6 +103,7 @@ private final class App: NSObject, NSApplicationDelegate {
             refresh()
         } catch {
             reportVisibilityError()
+            updateStatusButton()
             showSettings()
         }
     }

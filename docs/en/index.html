@@ -18,7 +18,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="../assets/favicon.png">
   <link rel="stylesheet" href="../assets/site.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/en/","description":"StowRow is an open-source macOS 27 menu bar manager in development. See the settings screenshots and learn how to group and hide Mac menu bar icons.","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"Development preview","image":"https://jambo2018.github.io/stow-row/assets/layout-en.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/en/","description":"StowRow is an open-source macOS 27 menu bar manager in development. See the settings screenshots and learn how to group and hide Mac menu bar icons.","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"0.2.0","image":"https://jambo2018.github.io/stow-row/assets/layout-en.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -37,11 +37,11 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap">
         <div>
-          <p class="status">macOS 27+ · Development preview</p>
+          <p class="status">macOS 27+ · v0.2.0 preview</p>
           <h1 id="hero-title">Tidy up your<br> Mac menu bar.</h1>
-          <p>Keep your everyday apps visible and give the rest a hidden group. Click StowRow to bring that group back when you need it.</p>
+          <p>Group Mac menu bar icons by app. Drag icons into Always visible or Hidden, then click StowRow to tuck away or restore the whole hidden group.</p>
           <div class="actions">
-            <a class="button" href="https://github.com/Jambo2018/stow-row/releases">Download the preview</a>
+            <a class="button" href="https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip">Download for Apple silicon</a>
             <a href="#workflow">See how it works</a>
           </div>
         </div>
@@ -60,7 +60,14 @@
         <ol class="steps">
           <li><h3>Open layout settings</h3><p>Right-click the StowRow icon to open the panel below it.</p></li>
           <li><h3>Drag apps into groups</h3><p>Drag app icons between the upper Always visible group and the lower Hidden group. Hover over an icon for its name. StowRow saves your choices locally by app.</p></li>
-          <li><h3>Hide or reveal the group</h3><p>Left-click the StowRow icon to hide the Hidden group. Click again to show it.</p></li>
+          <li>
+            <h3>Hide or reveal the group</h3>
+            <p>Left-click the StowRow icon to tuck the Hidden group away. The two pieces close into one shape. Click again to show the group.</p>
+            <figure class="menu-bar-preview">
+              <img src="../assets/menu-bar-states.png" width="224" height="88" alt="The split expanded icon on the left and the solid tucked icon on the right, shown in light and dark appearances." loading="lazy">
+              <figcaption>Expanded on the left. Tucked on the right.</figcaption>
+            </figure>
+          </li>
         </ol>
       </div>
       <figure class="detail-shot">
@@ -75,7 +82,8 @@
         <div>
           <h2 id="project-title">What you can try today</h2>
           <p>GitHub Releases provides the latest grouping preview ZIP for Apple silicon Macs. Unzip it to get StowRow.app. The preview uses an ad-hoc signature, so Gatekeeper may block it on first launch. The screenshots above show the settings panel in development with sample apps. Hiding and restoring third-party icons on macOS is still being verified.</p>
-          <a href="https://github.com/Jambo2018/stow-row#build-the-preview-from-source">Build the preview from source</a>
+          <p><a href="https://github.com/Jambo2018/stow-row/releases/tag/v0.2.0">Release notes and checksum</a> · <a href="https://github.com/Jambo2018/stow-row#compatibility">View compatibility</a></p>
+          <a href="https://github.com/Jambo2018/stow-row/issues/new?template=menu-bar-compatibility.yml">Report whether an icon hides and returns</a>
         </div>
         <div>
           <h2>Inspired by using Hidden Bar</h2>

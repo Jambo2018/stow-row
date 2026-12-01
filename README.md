@@ -1,10 +1,14 @@
 # StowRow — macOS menu bar manager
 
-[简体中文](README.zh-CN.md) · [Product page](https://jambo2018.github.io/stow-row/en/) · [Download preview](https://github.com/Jambo2018/stow-row/releases)
+[简体中文](README.zh-CN.md) · [Product page](https://jambo2018.github.io/stow-row/en/) · [Download v0.2.0](https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip) · [Compatibility](#compatibility)
 
-StowRow is a menu bar manager for macOS 27 and later. Group app icons into **Always visible** and **Hidden**, then left-click the StowRow icon to hide or show the **Hidden** group. Right-click it to open layout settings. See the [verification results](#macos-2721-26b131-on-mac-mini) for the current build.
+StowRow is an open-source macOS utility that groups menu bar icons by app and tucks away or restores the Hidden group with one click. Right-click the StowRow icon to set up the **Always visible** and **Hidden** groups. See the [verification results](#macos-2721-26b131-on-mac-mini) for the current build.
 
 ## Screenshots
+
+The split menu bar icon means the hidden group is visible. Click to tuck the group away and the icon closes into one shape. Click again to restore the group.
+
+<img src="docs/assets/menu-bar-states.png" width="224" alt="The split expanded icon on the left and the solid tucked icon on the right, shown in light and dark appearances.">
 
 The settings panel opens below the StowRow menu bar icon. These light and dark previews use sample apps.
 
@@ -25,7 +29,7 @@ We wanted to organize apps in a small panel where both groups were visible at on
 
 ## Download the preview
 
-[GitHub Releases](https://github.com/Jambo2018/stow-row/releases) publishes a ZIP for Apple silicon Macs running macOS 27 or later. Unzip it to get StowRow.app. A separate SHA-256 checksum is available on the same release page. Preview builds use an ad-hoc signature, so Gatekeeper may block them on first launch.
+[Download StowRow v0.2.0 for Apple silicon](https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip) on macOS 27 or later. Unzip it, move StowRow.app to Applications, and open it. The preview uses an ad-hoc signature and Gatekeeper may block it on first launch. [Release notes and SHA-256 checksum](https://github.com/Jambo2018/stow-row/releases/tag/v0.2.0)
 
 ## Build the preview from source
 
@@ -43,8 +47,9 @@ The script creates and ad-hoc signs a local app bundle in SwiftPM's ignored buil
 Tag the commit you want to build, then push that tag to GitHub.
 
 ```sh
-tag="preview-$(git rev-parse --short=12 HEAD)"
-git tag "$tag"
+version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Support/Info.plist)
+tag="v$version"
+git tag -a "$tag" -m "StowRow $tag"
 git push origin "refs/tags/$tag"
 ```
 
@@ -61,6 +66,17 @@ Each app appears once in the layout. Embedded helpers share their main app’s i
 The interface follows the macOS preferred language list and supports English and Simplified Chinese. Use **Launch at Login** to add or remove StowRow from macOS login items. Both changes require confirmation. StowRow saves your groups locally. Group assignments come from the settings panel. Position-based grouping in the system menu bar is currently unavailable.
 
 The system preference format is undocumented and may change with macOS. Avoid changing per-app switches in System Settings during a StowRow hide or restore operation.
+
+## Compatibility
+
+| Item | Current evidence |
+| --- | --- |
+| Apple silicon, macOS 27+ | The arm64 preview builds and launches on macOS 27.2.1. |
+| StowRow menu bar control | Hide, restore, and the two icon states passed with an isolated sample on Mac mini. |
+| Third-party menu bar items | PasteNow and WPS Cloud Service hide and restore are still being verified. |
+| Physical sleep and wake | Still being verified on hardware. |
+
+To help, try one app in the Hidden group and report whether its icon disappears and comes back. [Report a compatibility result](https://github.com/Jambo2018/stow-row/issues/new?template=menu-bar-compatibility.yml)
 
 ## Verify
 
@@ -93,4 +109,4 @@ Thanks also to the projects we consulted while researching macOS 27 compatibilit
 
 ## License
 
-[MIT](LICENSE). StowRow contains original Swift code, uses macOS-provided SF Symbols at runtime, and bundles no third-party dependencies or assets.
+[MIT](LICENSE). StowRow contains original Swift code, includes original app artwork, uses macOS-provided SF Symbols at runtime, and bundles no third-party dependencies or assets.

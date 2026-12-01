@@ -26,12 +26,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Verify the tagged checkout
         run: |
           tagged_commit=$(git rev-parse --verify "${GITHUB_REF}^{commit}")
           test "$tagged_commit" = "$(git rev-parse HEAD)"
           test "$tagged_commit" = "$(git rev-parse --verify "${GITHUB_SHA}^{commit}")"
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Support/Info.plist)
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
 
       - name: Test and build
         run: |
@@ -76,6 +81,11 @@ jobs:
             *)
               notes=$(mktemp "$RUNNER_TEMP/stowrow-notes.XXXXXX")
               printf 'Built from tag `%s` (commit `%s`).\n\nRequires macOS 27 or later on Apple silicon. Unzip the download to get StowRow.app.\n\nThis development preview uses an ad-hoc signature. Gatekeeper may block it on first launch.\n' "$tag" "$commit" > "$notes"
+              if [ "$(git cat-file -t "$GITHUB_REF")" = tag ]; then
+                printf '\n' >> "$notes"
+                git for-each-ref --format='%(contents:body)' "$GITHUB_REF" >> "$notes"
+              fi
+              printf '\n[Report menu bar compatibility](https://github.com/Jambo2018/stow-row/issues/new?template=menu-bar-compatibility.yml)\n' >> "$notes"
               gh release create "$tag" "$archive" "$checksums" --verify-tag \
                 --title "$tag" --notes-file "$notes" \
                 --prerelease --latest=false --repo "$GITHUB_REPOSITORY"

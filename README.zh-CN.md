@@ -1,10 +1,14 @@
 # StowRow — Mac 菜单栏图标管理工具
 
-[English](README.md) · [产品页](https://jambo2018.github.io/stow-row/) · [下载预览版](https://github.com/Jambo2018/stow-row/releases)
+[English](README.md) · [产品页](https://jambo2018.github.io/stow-row/) · [下载 v0.2.0](https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip) · [兼容性](#兼容性)
 
-StowRow 是一款面向 macOS 27 及以上版本的菜单栏管理工具。把应用图标分为「常显」和「隐藏」两组，左键点击 StowRow 图标即可切换隐藏组的收起和显示，右键打开布局设置。当前构建的测试情况见 [Mac mini 实测](#mac-mini-实测--macos-272126b131)。
+StowRow 是一款开源 Mac 菜单栏工具，按应用分组，一键收起或恢复整组隐藏图标。右键点击 StowRow 图标，即可设置「常显」和「隐藏」两组。当前构建的测试情况见 [Mac mini 实测](#mac-mini-实测--macos-272126b131)。
 
 ## 界面截图
+
+菜单栏图标分成两片时，隐藏组处于显示状态。点击收起隐藏组，图标会合成一块。再点一次即可恢复显示。
+
+<img src="docs/assets/menu-bar-states.png" width="224" alt="左侧是两片分开的展开图标，右侧是合为一块的收起图标，上下分别是浅色和深色外观。">
 
 设置面板在 StowRow 菜单栏图标下方打开。以下浅色和深色截图使用示例应用。
 
@@ -25,7 +29,7 @@ StowRow 起于用 Hidden Bar 整理 Mac 菜单栏的经历。macOS 27 改变了�
 
 ## 下载预览版
 
-[GitHub Releases](https://github.com/Jambo2018/stow-row/releases) 提供适用于 Apple 芯片、运行 macOS 27 及以上版本的 ZIP。解压后得到 StowRow.app，发布页另附 SHA-256 校验文件。预览版采用临时签名，首次打开时可能被 Gatekeeper 拦截。
+[下载适用于 Apple 芯片的 StowRow v0.2.0](https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip)，需运行 macOS 27 或更新版本。解压后将 StowRow.app 拖入「应用程序」并打开。预览版采用临时签名，首次打开时可能被 Gatekeeper 拦截。 [发布说明与 SHA-256 校验文件](https://github.com/Jambo2018/stow-row/releases/tag/v0.2.0)
 
 ## 从源码构建预览版
 
@@ -43,8 +47,9 @@ open .build/StowRow.app
 在本地给要构建的提交打标签，然后把这个标签推送到 GitHub。
 
 ```sh
-tag="preview-$(git rev-parse --short=12 HEAD)"
-git tag "$tag"
+version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Support/Info.plist)
+tag="v$version"
+git tag -a "$tag" -m "StowRow $tag"
 git push origin "refs/tags/$tag"
 ```
 
@@ -61,6 +66,17 @@ git push origin "refs/tags/$tag"
 界面按 macOS 的首选语言显示，支持简体中文和英文。「登录时启动」可添加或移除 StowRow 的系统登录项，两种操作都需要确认。应用分组保存在本机。当前在设置面板里分组，暂未提供按系统菜单栏位置划分的竖线模式。
 
 菜单栏设置的文件格式由 macOS 管理，系统更新可能改变该格式。收起或恢复期间请避免同时在系统设置中改动逐应用开关。
+
+## 兼容性
+
+| 项目 | 当前验证结果 |
+| --- | --- |
+| Apple 芯片、macOS 27+ | arm64 预览版已在 macOS 27.2.1 上构建并启动。 |
+| StowRow 菜单栏按钮 | 在 Mac mini 隔离样例中验证了收起、恢复及图标两态切换。 |
+| 第三方菜单栏图标 | PasteNow 和 WPS 云服务的真实收起与恢复仍在验证。 |
+| 实际休眠与唤醒 | 仍在实机验证。 |
+
+欢迎把一个常用应用拖入隐藏组，反馈图标能否消失、再次点击后能否恢复。 [报告兼容性结果](https://github.com/Jambo2018/stow-row/issues/new?template=menu-bar-compatibility.yml)
 
 ## 验证
 
@@ -93,4 +109,4 @@ xcrun --sdk macosx swift Scripts/probe-menu-bar.swift --fixture
 
 ## 许可
 
-[MIT](LICENSE)。StowRow 使用原创 Swift 代码，运行时使用 macOS 自带的 SF Symbols，项目未打包第三方依赖或素材。
+[MIT](LICENSE)。StowRow 使用原创 Swift 代码和应用图标，运行时使用 macOS 自带的 SF Symbols，项目未打包第三方依赖或素材。

@@ -1,0 +1,29 @@
+name: Menu bar compatibility / 菜单栏兼容性
+description: Report whether an app icon can be hidden and restored. 反馈应用图标能否收起并恢复。
+title: "[Compatibility] "
+body:
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version / macOS 版本
+      placeholder: "27.2.1 (26B131)"
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App name / 应用名称
+      placeholder: "PasteNow"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Hide and restore result / 收起与恢复结果
+      options:
+        - Both worked / 能收起，也能恢复
+        - Hid but could not restore / 能收起，无法恢复
+        - Could not hide / 无法收起
+        - Other / 其他情况
+    validations:
+      required: true
