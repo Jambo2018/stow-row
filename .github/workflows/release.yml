@@ -20,8 +20,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      ARCHIVE_NAME: StowRow-macos-arm64.zip
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,35 +36,27 @@ jobs:
             test "$GITHUB_REF_NAME" = "v$version"
           fi
 
-      - name: Test and build
+      - name: Test
         run: |
           xcodebuild -version
           swift test --disable-xctest --configuration release
-          Scripts/build-app.sh release
 
       - name: Package and verify the application
+        id: package
         run: |
-          package_dir="$RUNNER_TEMP/stowrow-release"
-          unpack_dir=$(mktemp -d "$RUNNER_TEMP/stowrow-unpacked.XXXXXX")
-          mkdir -p "$package_dir"
-          ditto -c -k --sequesterRsrc --keepParent .build/StowRow.app "$package_dir/$ARCHIVE_NAME"
-          ditto -x -k "$package_dir/$ARCHIVE_NAME" "$unpack_dir"
-          app="$unpack_dir/StowRow.app"
-          codesign --verify --strict "$app"
-          lipo -verify_arch arm64 "$app/Contents/MacOS/StowRow"
-          "$app/Contents/MacOS/StowRow" --self-check
-          cd "$package_dir"
-          shasum -a 256 "$ARCHIVE_NAME" > SHA256SUMS
+          archive=$(Scripts/package-app.sh release "$RUNNER_TEMP/stowrow-release")
+          printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}
+          STOWROW_ARCHIVE: ${{ steps.package.outputs.archive }}
         run: |
           tag="$GITHUB_REF_NAME"
           commit=$(git rev-parse HEAD)
-          package_dir="$RUNNER_TEMP/stowrow-release"
-          archive="$package_dir/$ARCHIVE_NAME"
-          checksums="$package_dir/SHA256SUMS"
+          archive="$STOWROW_ARCHIVE"
+          archive_name="${archive##*/}"
+          checksums="${archive%/*}/SHA256SUMS"
           draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
 
           case "$draft" in
@@ -76,7 +66,7 @@ jobs:
               ;;
             false)
               assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort | join(",")')
-              test "$assets" = "SHA256SUMS,$ARCHIVE_NAME"
+              test "$assets" = "SHA256SUMS,$archive_name"
               ;;
             *)
               notes=$(mktemp "$RUNNER_TEMP/stowrow-notes.XXXXXX")

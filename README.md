@@ -42,6 +42,14 @@ open .build/StowRow.app
 
 The script creates and ad-hoc signs a local app bundle in SwiftPM's ignored build directory.
 
+Use the packaging script to build a distribution ZIP locally.
+
+```sh
+Scripts/package-app.sh release
+```
+
+The script prints the path to the versioned ZIP under `.build/packages/`. It takes the version from the built app and writes a matching `SHA256SUMS` file beside the ZIP.
+
 ## Publish a tagged preview
 
 Tag the commit you want to build, then push that tag to GitHub.

@@ -42,6 +42,14 @@ open .build/StowRow.app
 
 脚本在 SwiftPM 忽略的构建目录中生成应用包并进行本地临时签名。
 
+要在本地生成发布 ZIP，可运行以下命令。
+
+```sh
+Scripts/package-app.sh release
+```
+
+脚本从构建完成的应用包读取版本号，输出 `.build/packages/` 下带版本号的 ZIP 路径，并在 ZIP 旁生成对应的 `SHA256SUMS`。
+
 ## 通过标签发布预览版
 
 在本地给要构建的提交打标签，然后把这个标签推送到 GitHub。

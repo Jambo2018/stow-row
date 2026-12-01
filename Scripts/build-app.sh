@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 configuration=${1:-debug}
 swift build --configuration "$configuration"
 bin_dir=$(swift build --configuration "$configuration" --show-bin-path)
-app=".build/StowRow.app"
+app="${2:-.build/StowRow.app}"
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/StowRow" "$app/Contents/MacOS/StowRow"
