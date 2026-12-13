@@ -13,6 +13,10 @@ public struct ApplicationFamily {
         members.union([identifier]).filter { states[$0] != nil }
     }
 
+    public func isRunning(in identifiers: Set<String>) -> Bool {
+        identifiers.contains(identifier) || !members.isDisjoint(with: identifiers)
+    }
+
     public static func outerApplicationURL(containing url: URL) -> URL? {
         let components = url.standardizedFileURL.pathComponents
         guard let appIndex = components.firstIndex(where: { $0.lowercased().hasSuffix(".app") }) else {

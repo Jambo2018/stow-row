@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StowRow vs Hidden Bar · macOS 27</title>
+<meta name="description" content="Compare permissions, grouping, search and recovery in StowRow and the direct build of Hidden Bar on macOS 27.">
+<link rel="canonical" href="https://jambo2018.github.io/stow-row/en/hidden-bar/">
+<link rel="alternate" hreflang="zh-Hans" href="https://jambo2018.github.io/stow-row/hidden-bar/">
+<link rel="alternate" hreflang="en" href="https://jambo2018.github.io/stow-row/en/hidden-bar/">
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="icon" href="../../assets/favicon.png">
+</head>
+<body>
+<nav class="wrap nav"><a class="wordmark" href="../"><span class="mark"></span>StowRow</a><a href="https://jambo2018.github.io/stow-row/hidden-bar/">简体中文</a></nav>
+<main class="wrap compare">
+<h1>StowRow vs Hidden Bar</h1>
+<p>Choose StowRow if you want to drag apps in one panel and inspect skipped switches. Prefer the direct build of Hidden Bar for Command-drag organization in the menu bar or opening a native menu directly from search.</p>
+<h2>Does Hidden Bar work on macOS 27?</h2>
+<p>The App Store version cannot hide items on macOS 27. The direct build can. In v1.13.4 its pinned sections beta defaults to on and offers Visible, Hidden and Always hidden. You need not switch just for per-app assignments.</p>
+<h2>Permissions and access</h2>
+<p>Hidden Bar’s direct build requires Accessibility. StowRow uses one Control Center folder to change third-party switches without Accessibility or Screen Recording. Multiple icons from one app may share a switch.</p>
+<p>In both StowRow 0.2.0 and the 0.4.6 source build, a left-click toggles the Hidden group manually by default. In 0.4.6, assigned apps follow their group even if their macOS switch was off. Unassigned apps keep their original settings. You can also enable automatic hiding, a third group and a quick row.</p>
+<p>After temporarily revealing one app in StowRow, click its original icon to open its menu. Hidden Bar can open the matching menu directly.</p>
+<h2>Switching tools</h2>
+<p>Reveal everything and quit the old tool. Check your switches in System Settings. Grant the selected folder, try one app and confirm its original menu opens after restoring it. Avoid managing the same apps with both tools at once.</p>
+<p><a href="https://github.com/consolelabs/hidden/blob/v1.13.4/docs/MANUAL.md#macos-27-direct-download-build">Hidden Bar direct build manual</a> · <a href="https://github.com/consolelabs/hidden/releases/tag/v1.13.0">Search release notes</a></p>
+<a href="../#workflow">See how StowRow works →</a>
+</main>
+</body>
+</html>

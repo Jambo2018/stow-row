@@ -7,6 +7,7 @@ public struct MenuBarSwitches {
 
     private static let key = "trackedApplications"
     private let domain: [String: Any]
+    public let originalTrackedData: Data
     private var rows: [Any]
     private let indexByBundle: [String: Int]
 
@@ -26,6 +27,7 @@ public struct MenuBarSwitches {
                   settings["isAllowed"] is Bool else { continue }
             indices[identifier] = index + 1
         }
+        self.originalTrackedData = recorded
         self.domain = domain
         self.rows = rows
         indexByBundle = indices
@@ -43,9 +45,13 @@ public struct MenuBarSwitches {
         }
     }
 
+    public func trackedData() throws -> Data {
+        try PropertyListSerialization.data(fromPropertyList: rows, format: .binary, options: 0)
+    }
+
     public func encoded() throws -> Data {
         var updated = domain
-        updated[Self.key] = try PropertyListSerialization.data(fromPropertyList: rows, format: .binary, options: 0)
+        updated[Self.key] = try trackedData()
         return try PropertyListSerialization.data(fromPropertyList: updated, format: .binary, options: 0)
     }
 }

@@ -50,6 +50,29 @@ struct ModelsTests {
         #expect(reopened.layout == layout)
     }
 
+    @Test func singleLayoutKeepsPreviousAssignments() throws {
+        let suite = "app.stowrow.tests." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let prefs = Preferences(defaults: defaults)
+        var standard = Layout()
+        standard.move("a", to: .tucked)
+        var profiles = Profiles(original: standard)
+        profiles.selected = .home
+        defaults.set(try profiles.exported(), forKey: "profiles")
+        #expect(prefs.savedLayout == standard)
+
+        profiles[.work].move("b", to: .permanent)
+        profiles.selected = .work
+        defaults.set(try profiles.exported(), forKey: "profiles")
+        #expect(prefs.savedLayout == profiles[.work])
+
+        prefs.layout = Layout()
+        #expect(prefs.savedLayout == Layout())
+        #expect(try Profiles.imported(#require(defaults.data(forKey: "profiles"))) == profiles)
+    }
+
     @Test func showAllAndPauseHandleWake() {
         var mode = PreviewMode.grouped
         mode.toggleShowAll()

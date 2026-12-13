@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>StowRow — Mac 菜单栏图标隐藏工具</title>
-  <meta name="description" content="StowRow 是一款面向 macOS 27 的开源菜单栏图标管理工具。了解如何用常显和隐藏分组整理 Mac 菜单栏，并查看中英文开发版截图。">
+  <meta name="description" content="用 StowRow 在 macOS 27 按应用一键隐藏和恢复菜单栏图标。了解 Control Center 文件夹授权、支持范围、快捷键和恢复方法。">
   <link rel="canonical" href="https://jambo2018.github.io/stow-row/">
   <link rel="alternate" hreflang="zh-Hans" href="https://jambo2018.github.io/stow-row/">
   <link rel="alternate" hreflang="en" href="https://jambo2018.github.io/stow-row/en/">
   <link rel="alternate" hreflang="x-default" href="https://jambo2018.github.io/stow-row/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="StowRow — Mac 菜单栏图标隐藏工具">
-  <meta property="og:description" content="StowRow 是一款面向 macOS 27 的开源菜单栏图标管理工具。了解如何用常显和隐藏分组整理 Mac 菜单栏，并查看中英文开发版截图。">
+  <meta property="og:description" content="用 StowRow 在 macOS 27 按应用一键隐藏和恢复菜单栏图标。了解 Control Center 文件夹授权、支持范围、快捷键和恢复方法。">
   <meta property="og:url" content="https://jambo2018.github.io/stow-row/">
   <meta property="og:image" content="https://jambo2018.github.io/stow-row/assets/layout-zh.png">
-  <meta property="og:image:alt" content="StowRow 浅色设置面板，上方为常显组，下方为隐藏组，底部有登录时启动复选框。">
+  <meta property="og:image:alt" content="StowRow 浅色面板，展示常显和隐藏两组，未运行的应用图标淡显。">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="./assets/favicon.png">
   <link rel="stylesheet" href="./assets/site.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/","description":"StowRow 是一款面向 macOS 27 的开源菜单栏图标管理工具。了解如何用常显和隐藏分组整理 Mac 菜单栏，并查看中英文开发版截图。","inLanguage":"zh-Hans","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"0.2.0","image":"https://jambo2018.github.io/stow-row/assets/layout-zh.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/","description":"用 StowRow 在 macOS 27 按应用一键隐藏和恢复菜单栏图标。了解 Control Center 文件夹授权、支持范围、快捷键和恢复方法。","inLanguage":"zh-Hans","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"0.2.0","image":"https://jambo2018.github.io/stow-row/assets/layout-zh.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE","downloadUrl":"https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"processorRequirements":"Apple silicon"}</script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
@@ -27,7 +27,7 @@
       <a class="wordmark" href="./"><span class="mark" aria-hidden="true"></span>StowRow</a>
       <div class="nav-links">
         <a class="nav-section" href="#workflow">使用方式</a>
-        <a class="nav-section" href="#about">项目缘起</a>
+        <a class="nav-section" href="hidden-bar/">对比 Hidden Bar</a>
         <a href="en/" lang="en" hreflang="en">English</a>
         <a href="https://github.com/Jambo2018/stow-row">GitHub</a>
       </div>
@@ -37,51 +37,86 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap">
         <div>
-          <p class="status">macOS 27+ · v0.2.0 预览版</p>
+          <p class="status">macOS 27+ · <!--release-->v0.2.0 预览版</p>
           <h1 id="hero-title">收起不常用的<br> 菜单栏图标</h1>
-          <p>按应用整理 Mac 菜单栏。将图标拖进「常显」或「隐藏」，点击 StowRow 一键收起或恢复整组。</p>
+          <p>拖动应用，分成常显和隐藏两组。点一下 StowRow，就能收起或恢复整组图标。</p>
           <div class="actions">
             <a class="button" href="https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip">下载 Apple 芯片预览版</a>
             <a href="#workflow">查看操作</a>
           </div>
+          <p class="install-note">下载的是公开预览版。截图来自 <a href="https://github.com/Jambo2018/stow-row/blob/master/README.zh-CN.md#build-from-source">0.4.6 源码版</a>。预览版使用临时签名，首次启动可能被 macOS 拦截。</p>
+          <div class="demo">
+            <span>交互示意 · 点击切换</span>
+            <div class="bar" aria-hidden="true">
+              <span class="extra">WPS　QQ　PasteNow</span><span class="demo-icon"></span><span>Wi-Fi　10:09</span>
+            </div>
+            <button type="button" aria-pressed="false" data-open="试一下收起" data-close="再展开">试一下收起</button>
+          </div>
         </div>
         <figure class="screen-stage">
           <a href="./assets/layout-zh.png">
-            <img src="./assets/layout-zh.png" width="360" height="552" alt="StowRow 浅色设置面板，上方为常显组，下方为隐藏组，底部有登录时启动复选框。" fetchpriority="high">
+            <img src="./assets/layout-zh.png" width="396" height="532" alt="StowRow 浅色面板：常显组有 6 个应用，其中 Docker 和 Notion 图标淡显。隐藏组的 5 个应用均在运行，图标为原色。" fetchpriority="high">
           </a>
-          <figcaption>浅色外观 · 示例应用</figcaption>
+          <figcaption>浅色外观 · 0.4.6 源码版示例</figcaption>
         </figure>
       </div>
     </section>
     <section class="workflow wrap" id="workflow" aria-labelledby="workflow-title">
       <div>
         <h2 id="workflow-title">分组设一次，日常点一下</h2>
-        <p class="section-intro">StowRow 跟随 macOS 语言。开启或关闭「登录时启动」都需要确认。</p>
+        <p class="section-intro">先将 StowRow.app 拖入「应用程序」。界面跟随系统语言，支持中文和英文。</p>
         <ol class="steps">
-          <li><h3>打开设置面板</h3><p>右键点菜单栏上的 StowRow 图标，设置面板会在图标下方打开。</p></li>
-          <li><h3>拖动应用图标</h3><p>在上方「常显」和下方「隐藏」之间拖动，悬停可看应用名。分组按应用保存在本机。</p></li>
+          <li><h3>授权控制菜单栏</h3><p>在首次启动面板点「授权控制菜单栏…」，确认预选的 Control Center 文件夹。如果没有看到面板，右键点击 StowRow 图标。</p></li>
+          <li><h3>拖动应用图标</h3><p>在「常显」和「隐藏」之间拖动，悬停可看应用名。0.4.6 源码版中，原本关闭的图标也会随组展开。运行中的应用用原色，未运行的应用图标淡显。</p></li>
           <li>
             <h3>收起或恢复</h3>
-            <p>左键点击 StowRow 图标收起隐藏组，图标会由两片合成一块。再点一次即可恢复。</p>
+            <p>左键点击 StowRow 收起「隐藏」组，再点一次展开。「常显」组不受影响。默认会保持展开，直到你再次手动收起。如果隐藏组为空，右键打开面板即可分组。</p>
             <figure class="menu-bar-preview">
-              <img src="./assets/menu-bar-states.png" width="224" height="88" alt="左侧是两片分开的展开图标，右侧是合为一块的收起图标，上下分别是浅色和深色外观。" loading="lazy">
+              <img src="./assets/menu-bar-states.png" width="224" height="112" alt="左侧是两片分开的展开图标，右侧是合为一块的收起图标，上下分别是浅色和深色外观。" loading="lazy">
               <figcaption>左侧展开，右侧收起。</figcaption>
             </figure>
           </li>
         </ol>
+        <p class="section-intro">升级或卸载前，点齿轮打开设置，再点左下角的「退出 StowRow」恢复开关。若应用意外中断，请重新打开 StowRow 完成恢复。</p>
       </div>
       <figure class="detail-shot">
         <a href="./assets/layout-dark-zh.png">
-          <img src="./assets/layout-dark-zh.png" width="360" height="552" alt="StowRow 深色设置面板，上方为常显组，下方为隐藏组，底部有登录时启动复选框。" loading="lazy">
+          <img src="./assets/layout-dark-zh.png" width="396" height="532" alt="StowRow 深色面板：常显组有 6 个应用，其中 Docker 和 Notion 图标淡显。隐藏组的 5 个应用均在运行，图标为原色。" loading="lazy">
         </a>
-        <figcaption>深色外观 · 示例应用</figcaption>
+        <figcaption>0.4.6 深色外观 · Docker 和 Notion 未运行，图标淡显。</figcaption>
       </figure>
+    </section>
+    <section class="feature wrap">
+      <div>
+        <h2>只用一个图标？不用展开整组。</h2>
+        <p>在 0.4.6 源码版中，输入名称并按回车，临时显示一个运行中的应用，再点它的原生图标。启用全局快捷键后，按 ⌃⌥F 搜索，⌃⌥B 打开第二行。也可设置为左键打开第二行，方便在刘海屏上选择应用。</p>
+        <p>点齿轮可开启自动收起或检查更新。即使「离开后自动收起」设为「从不」，临时显示单个应用或按住 Option 点击显示全部，离开菜单栏和面板后仍会倒计时 10 秒。</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./assets/quick-dark-zh.png">
+          <img src="./assets/quick-zh.png" width="396" height="104" alt="第二行快捷访问示例" loading="lazy">
+        </picture>
+      </div>
+      <figure>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./assets/settings-dark-zh.png">
+          <img src="./assets/settings-zh.png" width="396" height="532" loading="lazy" alt="StowRow 设置页，包含启动、菜单栏和更新选项，退出按钮位于左下角">
+        </picture>
+        <figcaption>设置 · 0.4.6 源码版</figcaption>
+      </figure>
+    </section>
+    <section class="questions wrap">
+      <h2>常见问题</h2>
+      <details><summary>我只想隐藏一两个 Mac 图标，需要安装吗？</summary><p>可以直接在「系统设置 → 菜单栏」关闭对应应用。需要经常整组收起和展开时再用 StowRow。</p></details>
+        <details><summary>系统开关原本关闭，分组后能显示吗？</summary><p>0.4.6 中，未分组的应用保留原设置。设为「常显」会开启开关，「隐藏」跟随整组展开和收起，「始终隐藏」在普通展开时仍保持关闭。若尚未注册开关，请先启动应用。退出 StowRow 会恢复原设置。</p></details>
+        <details><summary>需要录屏或辅助功能权限吗？</summary><p>核心分组不需要这两项权限。StowRow 通过指定文件夹切换已注册的第三方应用菜单栏开关，不更改系统项目。</p></details>
+        <details><summary>可以替代 Hidden Bar 或 Bartender 吗？</summary><p>想简单管理几个应用，可以试试 StowRow。需要按位置分组、直接操作原生菜单或复杂自动化，请先了解差异。</p></details>
+        <a href="hidden-bar/">对比 StowRow 和 Hidden Bar →</a>
     </section>
     <section class="project" id="about" aria-labelledby="project-title">
       <div class="wrap">
         <div>
           <h2 id="project-title">当前可以体验什么</h2>
-          <p>GitHub Releases 提供 Apple 芯片 Mac 的最新分组预览包，解压后即可得到 StowRow.app。预览包采用临时签名，首次打开时可能被 Gatekeeper 拦截。上面的截图来自开发中的设置面板，使用示例应用。macOS 上第三方图标的实际收起和恢复仍在验证。</p>
+          <p>解压 GitHub Releases 中的预览包即可得到 StowRow.app。上图使用示例应用。在运行 macOS 27.2.1 的 Mac mini 上，我们用 0.4.2 验证了飞书的手动切换和单项临时显示，用 0.4.0 验证了 PasteNow 的自动收起。其他应用的表现请查看兼容性记录。</p>
           <p><a href="https://github.com/Jambo2018/stow-row/releases/tag/v0.2.0">发布说明与校验文件</a> · <a href="https://github.com/Jambo2018/stow-row/blob/master/README.zh-CN.md#兼容性">查看兼容性</a></p>
           <a href="https://github.com/Jambo2018/stow-row/issues/new?template=menu-bar-compatibility.yml">报告图标能否收起和恢复</a>
         </div>
@@ -97,5 +132,6 @@
     <p><strong>StowRow</strong><span>一个原生 Swift 菜单栏工具。</span></p>
     <a href="https://github.com/Jambo2018/stow-row/blob/master/LICENSE">MIT 许可</a>
   </footer>
+  <script src="./assets/demo.js"></script>
 </body>
 </html>

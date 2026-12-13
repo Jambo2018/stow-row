@@ -29,12 +29,13 @@ public enum Language: Equatable {
 }
 
 public enum Group: String, CaseIterable {
-    case visible, tucked
+    case visible, tucked, permanent
 
     public func title(_ language: Language) -> String {
         switch self {
         case .visible: return language.string("Always visible", "常显")
         case .tucked: return language.string("Hidden", "隐藏")
+        case .permanent: return language.string("Always hidden", "始终隐藏")
         }
     }
 }
@@ -48,25 +49,32 @@ public struct Layout: Codable, Equatable {
     public func group(for identifier: String) -> Group {
         switch groups[identifier] {
         case Group.tucked.rawValue, "keptOut": return .tucked
+        case Group.permanent.rawValue: return .permanent
         default: return .visible
         }
     }
 
     public var hiddenBundleIdentifiers: Set<String> {
-        Set(groups.keys.filter { group(for: $0) == .tucked })
+        Set(groups.keys.filter { group(for: $0) != .visible })
     }
 
     public mutating func move(_ identifier: String, to group: Group) {
         guard !identifier.isEmpty else { return }
-        switch group {
-        case .visible: groups.removeValue(forKey: identifier)
-        case .tucked: groups[identifier] = group.rawValue
-        }
+        groups[identifier] = group.rawValue
     }
 
     public func group(for family: ApplicationFamily) -> Group {
-        if groups[family.identifier] != nil { return group(for: family.identifier) }
-        return family.members.contains { group(for: $0) == .tucked } ? .tucked : .visible
+        assignment(for: family) ?? .visible
+    }
+
+    // Unassigned apps share the visible row, but keep their own macOS settings.
+    public func assignment(for family: ApplicationFamily) -> Group? {
+        if let value = groups[family.identifier], Group(rawValue: value) != nil || value == "keptOut" {
+            return group(for: family.identifier)
+        }
+        if family.members.contains(where: { group(for: $0) == .permanent }) { return .permanent }
+        if family.members.contains(where: { group(for: $0) == .tucked }) { return .tucked }
+        return family.members.contains { groups[$0] == Group.visible.rawValue } ? .visible : nil
     }
 
     public mutating func move(_ family: ApplicationFamily, to group: Group) {
@@ -75,6 +83,15 @@ public struct Layout: Codable, Equatable {
         }
         // Keep explicit app choices even if a legacy helper is discovered later.
         groups[family.identifier] = group.rawValue
+    }
+
+    public var usesPermanentGroup: Bool { groups.values.contains(Group.permanent.rawValue) }
+
+    func validateImport() throws {
+        guard groups.count <= 5000, groups.allSatisfy({ key, value in
+            !key.isEmpty && key.utf8.count <= 255 && !key.hasPrefix("com.apple.") &&
+            key != "io.github.jambo2018.StowRow" && (Group(rawValue: value) != nil || value == "keptOut")
+        }) else { throw ProfileError.invalidFile }
     }
 
     public mutating func reset() {
@@ -109,12 +126,18 @@ public struct Preferences {
         self.defaults = defaults
     }
 
-    public var layout: Layout {
-        get {
-            guard let data = defaults.data(forKey: "layout"),
-                  let layout = try? JSONDecoder().decode(Layout.self, from: data) else { return Layout() }
+    public var savedLayout: Layout? {
+        if let data = defaults.data(forKey: "layout"),
+           let layout = try? JSONDecoder().decode(Layout.self, from: data) {
             return layout
         }
+        guard let data = defaults.data(forKey: "profiles"),
+              let profiles = try? Profiles.imported(data) else { return nil }
+        return profiles.selectedLayout
+    }
+
+    public var layout: Layout {
+        get { savedLayout ?? Layout() }
         nonmutating set {
             if let encoded = try? JSONEncoder().encode(newValue) {
                 defaults.set(encoded, forKey: "layout")

@@ -3,6 +3,14 @@ import Testing
 @testable import StowRowCore
 
 struct ApplicationFamilyTests {
+    @Test func registeredSwitchDoesNotMeanRunning() {
+        let family = ApplicationFamily(identifier: "app", members: ["helper"])
+        #expect(family.registeredMembers(in: ["helper": false]) == ["helper"])
+        #expect(!family.isRunning(in: ["app.other"]))
+        #expect(family.isRunning(in: ["helper"]))
+        #expect(family.isRunning(in: ["app"]))
+    }
+
     @Test func findsOuterApplicationForWechatPageAndWPSHelper() {
         let paths = [
             "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app": "/Applications/WeChat.app",

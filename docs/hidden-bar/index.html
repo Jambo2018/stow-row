@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StowRow 和 Hidden Bar 怎么选？ · macOS 27</title>
+<meta name="description" content="对比 macOS 27 上 Hidden Bar 直装版与 StowRow 的授权、分组、搜索和图标恢复。">
+<link rel="canonical" href="https://jambo2018.github.io/stow-row/hidden-bar/">
+<link rel="alternate" hreflang="zh-Hans" href="https://jambo2018.github.io/stow-row/hidden-bar/">
+<link rel="alternate" hreflang="en" href="https://jambo2018.github.io/stow-row/en/hidden-bar/">
+<link rel="stylesheet" href=".././assets/site.css">
+<link rel="icon" href=".././assets/favicon.png">
+</head>
+<body>
+<nav class="wrap nav"><a class="wordmark" href="../"><span class="mark"></span>StowRow</a><a href="https://jambo2018.github.io/stow-row/en/hidden-bar/">English</a></nav>
+<main class="wrap compare">
+<h1>StowRow 和 Hidden Bar 怎么选？</h1>
+<p>希望在一个面板中拖动应用、看清哪些开关被改动，可以试用 StowRow。习惯直接在系统菜单栏用 ⌘ 拖动，或需要从搜索结果打开原生菜单，优先考虑 Hidden Bar 直装版。</p>
+<h2>macOS 27 还能用 Hidden Bar 吗？</h2>
+<p>要看版本。Hidden Bar 的 App Store 版不能在 macOS 27 上收起图标，直装版可以。直装版 v1.13.4 已有默认启用的固定分组测试功能，支持常显、隐藏、始终隐藏。无需仅为了按应用保存分组而换工具。</p>
+<h2>区别在授权和找回方式</h2>
+<p>Hidden Bar 直装版需要辅助功能权限。StowRow 通过 Control Center 文件夹切换第三方应用的显示开关，不请求录屏或辅助功能。同一应用的多个图标可能共用一个开关，不能分别管理。</p>
+<p>StowRow 0.2.0 和 0.4.6 源码版默认都用左键手动收起或展开「隐藏」组。0.4.6 中，原本关闭的图标也会随组展开，未分组的应用保留原设置。还可开启自动收起、第三组和第二行。</p>
+<p>用 StowRow 临时显示单个应用后，点击它原来的菜单栏图标即可打开菜单。Hidden Bar 可直接打开匹配的菜单。</p>
+<h2>从其他工具迁移</h2>
+<p>先展开全部并退出旧工具，在系统设置中检查图标。打开 StowRow，授权指定文件夹，先试一个常用应用，确认展开后菜单仍可用。两个工具不要同时管理同一批图标。</p>
+<p><a href="https://github.com/consolelabs/hidden/blob/v1.13.4/docs/MANUAL.md#macos-27-direct-download-build">Hidden Bar 直装版手册</a> · <a href="https://github.com/consolelabs/hidden/releases/tag/v1.13.0">搜索功能说明</a></p>
+<a href="../#workflow">了解 StowRow 的使用方式 →</a>
+</main>
+</body>
+</html>

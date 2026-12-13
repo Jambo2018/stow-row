@@ -4,21 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>StowRow — Hide Mac Menu Bar Icons</title>
-  <meta name="description" content="StowRow is an open-source macOS 27 menu bar manager in development. See the settings screenshots and learn how to group and hide Mac menu bar icons.">
+  <meta name="description" content="Hide and restore Mac menu bar icons by app on macOS 27. See the folder permission, recovery steps and layout in this open-source menu bar manager.">
   <link rel="canonical" href="https://jambo2018.github.io/stow-row/en/">
   <link rel="alternate" hreflang="zh-Hans" href="https://jambo2018.github.io/stow-row/">
   <link rel="alternate" hreflang="en" href="https://jambo2018.github.io/stow-row/en/">
   <link rel="alternate" hreflang="x-default" href="https://jambo2018.github.io/stow-row/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="StowRow — Hide Mac Menu Bar Icons">
-  <meta property="og:description" content="StowRow is an open-source macOS 27 menu bar manager in development. See the settings screenshots and learn how to group and hide Mac menu bar icons.">
+  <meta property="og:description" content="Hide and restore Mac menu bar icons by app on macOS 27. See the folder permission, recovery steps and layout in this open-source menu bar manager.">
   <meta property="og:url" content="https://jambo2018.github.io/stow-row/en/">
   <meta property="og:image" content="https://jambo2018.github.io/stow-row/assets/layout-en.png">
-  <meta property="og:image:alt" content="StowRow settings panel in light mode with Always visible above Hidden and a Launch at Login checkbox.">
+  <meta property="og:image:alt" content="Light StowRow panel showing Always visible and Hidden groups, with dimmed icons for apps that aren’t running.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="../assets/favicon.png">
   <link rel="stylesheet" href="../assets/site.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/en/","description":"StowRow is an open-source macOS 27 menu bar manager in development. See the settings screenshots and learn how to group and hide Mac menu bar icons.","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"0.2.0","image":"https://jambo2018.github.io/stow-row/assets/layout-en.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StowRow","url":"https://jambo2018.github.io/stow-row/en/","description":"Hide and restore Mac menu bar icons by app on macOS 27. See the folder permission, recovery steps and layout in this open-source menu bar manager.","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 27 or later","softwareVersion":"0.2.0","image":"https://jambo2018.github.io/stow-row/assets/layout-en.png","license":"https://github.com/Jambo2018/stow-row/blob/master/LICENSE","downloadUrl":"https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"processorRequirements":"Apple silicon"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -27,7 +27,7 @@
       <a class="wordmark" href="../en/"><span class="mark" aria-hidden="true"></span>StowRow</a>
       <div class="nav-links">
         <a class="nav-section" href="#workflow">How it works</a>
-        <a class="nav-section" href="#about">Project origins</a>
+        <a class="nav-section" href="hidden-bar/">Compare Hidden Bar</a>
         <a href="../" lang="zh-Hans" hreflang="zh-Hans">简体中文</a>
         <a href="https://github.com/Jambo2018/stow-row">GitHub</a>
       </div>
@@ -37,51 +37,86 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap">
         <div>
-          <p class="status">macOS 27+ · v0.2.0 preview</p>
+          <p class="status">macOS 27+ · <!--release-->v0.2.0 preview</p>
           <h1 id="hero-title">Tidy up your<br> Mac menu bar.</h1>
           <p>Group Mac menu bar icons by app. Drag icons into Always visible or Hidden, then click StowRow to tuck away or restore the whole hidden group.</p>
           <div class="actions">
             <a class="button" href="https://github.com/Jambo2018/stow-row/releases/download/v0.2.0/StowRow-macos-arm64.zip">Download for Apple silicon</a>
             <a href="#workflow">See how it works</a>
           </div>
+          <p class="install-note">The download is the published preview. The screenshots show <a href="https://github.com/Jambo2018/stow-row#build-from-source">0.4.6 built from source</a>. macOS may block the ad-hoc signed preview on first launch.</p>
+          <div class="demo">
+            <span>Interactive example</span>
+            <div class="bar" aria-hidden="true">
+              <span class="extra">WPS　QQ　PasteNow</span><span class="demo-icon"></span><span>Wi-Fi　10:09</span>
+            </div>
+            <button type="button" aria-pressed="false" data-open="Try hiding apps" data-close="Show apps">Try hiding apps</button>
+          </div>
         </div>
         <figure class="screen-stage">
           <a href="../assets/layout-en.png">
-            <img src="../assets/layout-en.png" width="360" height="552" alt="StowRow settings panel in light mode with Always visible above Hidden and a Launch at Login checkbox." fetchpriority="high">
+            <img src="../assets/layout-en.png" width="396" height="532" alt="Light StowRow panel: six apps in Always visible, with dimmed Docker and Notion icons, and five running apps in Hidden." fetchpriority="high">
           </a>
-          <figcaption>Light appearance · Sample apps</figcaption>
+          <figcaption>Light appearance · 0.4.6 source build · Sample apps</figcaption>
         </figure>
       </div>
     </section>
     <section class="workflow wrap" id="workflow" aria-labelledby="workflow-title">
       <div>
         <h2 id="workflow-title">Set up groups once. Toggle them with a click.</h2>
-        <p class="section-intro">StowRow follows the macOS language. Turning Launch at Login on or off asks for confirmation.</p>
+        <p class="section-intro">Move StowRow.app to Applications first. The interface follows your Mac’s language: English or Simplified Chinese.</p>
         <ol class="steps">
-          <li><h3>Open layout settings</h3><p>Right-click the StowRow icon to open the panel below it.</p></li>
-          <li><h3>Drag apps into groups</h3><p>Drag app icons between the upper Always visible group and the lower Hidden group. Hover over an icon for its name. StowRow saves your choices locally by app.</p></li>
+          <li><h3>Allow menu bar access</h3><p>Choose Allow Menu Bar Access… on first launch and confirm the selected Control Center folder. If the panel isn’t open, right-click StowRow.</p></li>
+          <li><h3>Drag apps into groups</h3><p>Drag icons between Always visible and Hidden. Hover for names. In the 0.4.6 source build, even apps with a disabled switch follow their assigned group. Running apps have normal-color icons. Apps that aren’t running appear dimmed.</p></li>
           <li>
             <h3>Hide or reveal the group</h3>
-            <p>Left-click the StowRow icon to tuck the Hidden group away. The two pieces close into one shape. Click again to show the group.</p>
+            <p>Click StowRow to hide the Hidden group. Click again to reveal it. By default, it stays open until you hide it again. Always visible stays unchanged. If the Hidden group is empty, right-click to assign apps.</p>
             <figure class="menu-bar-preview">
-              <img src="../assets/menu-bar-states.png" width="224" height="88" alt="The split expanded icon on the left and the solid tucked icon on the right, shown in light and dark appearances." loading="lazy">
+              <img src="../assets/menu-bar-states.png" width="224" height="112" alt="The split expanded icon on the left and the solid tucked icon on the right, shown in light and dark appearances." loading="lazy">
               <figcaption>Expanded on the left. Tucked on the right.</figcaption>
             </figure>
           </li>
         </ol>
+        <p class="section-intro">Before upgrading or uninstalling, use the gear to open Settings, then click Quit StowRow at the lower left. If the app was interrupted, reopen StowRow to restore its switches.</p>
       </div>
       <figure class="detail-shot">
         <a href="../assets/layout-dark-en.png">
-          <img src="../assets/layout-dark-en.png" width="360" height="552" alt="StowRow settings panel in dark mode with Always visible above Hidden and a Launch at Login checkbox." loading="lazy">
+          <img src="../assets/layout-dark-en.png" width="396" height="532" alt="Dark StowRow panel: six apps in Always visible, with dimmed Docker and Notion icons, and five running apps in Hidden." loading="lazy">
         </a>
-        <figcaption>Dark appearance · Sample apps</figcaption>
+        <figcaption>0.4.6 in dark mode · Docker and Notion are dimmed because they aren’t running.</figcaption>
       </figure>
+    </section>
+    <section class="feature wrap">
+      <div>
+        <h2>Need just one icon?</h2>
+        <p>In the 0.4.6 source build, type a name and press Return to reveal a running match. Click its original icon to use its menu. Enable shortcuts for ⌃⌥F search and ⌃⌥B quick access. On a notched Mac, you can also set a left-click to open the quick row.</p>
+        <p>Open settings to enable automatic hiding or check for updates. Even with Never selected, a single-app reveal or Option-click to show all lasts 10 seconds after you leave the menu bar and panel.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../assets/quick-dark-en.png">
+          <img src="../assets/quick-en.png" width="396" height="104" alt="Quick row with sample apps" loading="lazy">
+        </picture>
+      </div>
+      <figure>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../assets/settings-dark-en.png">
+          <img src="../assets/settings-en.png" width="396" height="532" loading="lazy" alt="StowRow settings showing startup, menu bar and update controls, with Quit StowRow at the lower left">
+        </picture>
+        <figcaption>Settings · 0.4.6 source build</figcaption>
+      </figure>
+    </section>
+    <section class="questions wrap">
+      <h2>Common questions</h2>
+      <details><summary>Can I hide a Mac menu bar icon without installing anything?</summary><p>Yes. Use System Settings → Menu Bar for individual switches. StowRow is for toggling a group together.</p></details>
+        <details><summary>What happens if a switch is already off?</summary><p>In 0.4.6, unassigned apps keep their macOS settings. Hidden follows the group, Always visible turns the switch on, and Always hidden stays off on normal expansion. If no switch is registered yet, open the app first. Quitting restores the original settings.</p></details>
+        <details><summary>Do I need Screen Recording or Accessibility?</summary><p>Neither is required for grouping. StowRow uses the selected folder to change registered third-party switches. It leaves system controls alone.</p></details>
+        <details><summary>Is it a free alternative to Hidden Bar or Bartender?</summary><p>Try StowRow for simple app groups. If you need positional grouping, direct menu invocation or advanced automation, compare the workflows first.</p></details>
+        <a href="hidden-bar/">Compare StowRow and Hidden Bar →</a>
     </section>
     <section class="project" id="about" aria-labelledby="project-title">
       <div class="wrap">
         <div>
           <h2 id="project-title">What you can try today</h2>
-          <p>GitHub Releases provides the latest grouping preview ZIP for Apple silicon Macs. Unzip it to get StowRow.app. The preview uses an ad-hoc signature, so Gatekeeper may block it on first launch. The screenshots above show the settings panel in development with sample apps. Hiding and restoring third-party icons on macOS is still being verified.</p>
+          <p>Unzip the preview from GitHub Releases to get StowRow.app. The screenshots use sample apps. On a Mac mini running macOS 27.2.1, we verified manual toggling and temporary reveal with Feishu in 0.4.2, and automatic hiding with PasteNow in 0.4.0. See the compatibility notes for other apps.</p>
           <p><a href="https://github.com/Jambo2018/stow-row/releases/tag/v0.2.0">Release notes and checksum</a> · <a href="https://github.com/Jambo2018/stow-row#compatibility">View compatibility</a></p>
           <a href="https://github.com/Jambo2018/stow-row/issues/new?template=menu-bar-compatibility.yml">Report whether an icon hides and returns</a>
         </div>
@@ -97,5 +132,6 @@
     <p><strong>StowRow</strong><span>A native Swift menu bar utility.</span></p>
     <a href="https://github.com/Jambo2018/stow-row/blob/master/LICENSE">MIT license</a>
   </footer>
+  <script src="../assets/demo.js"></script>
 </body>
 </html>

@@ -3,6 +3,13 @@ description: Report whether an app icon can be hidden and restored. 反馈应用
 title: "[Compatibility] "
 body:
   - type: input
+    id: version
+    attributes:
+      label: StowRow version / StowRow 版本
+      placeholder: "v0.4.0"
+    validations:
+      required: true
+  - type: input
     id: macos
     attributes:
       label: macOS version / macOS 版本
@@ -27,3 +34,8 @@ body:
         - Other / 其他情况
     validations:
       required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Steps and display setup / 操作步骤及显示器情况
+      description: "Include wake, relaunch or a notch if relevant. Omit private details. 可注明唤醒、重启、刘海屏等情况，请勿填写个人信息。"

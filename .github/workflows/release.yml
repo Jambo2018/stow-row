@@ -1,4 +1,4 @@
-name: Publish tagged preview
+name: Publish StowRow and refresh downloads
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: preview-${{ github.ref }}
@@ -17,6 +18,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/') && github.event.deleted != true
     runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      SIGNED_ONLY: ${{ vars.STOWROW_SIGNED_RELEASES }}
     defaults:
       run:
         shell: bash
@@ -27,6 +30,7 @@ jobs:
           fetch-depth: 0
 
       - name: Verify the tagged checkout
+        id: verify
         run: |
           tagged_commit=$(git rev-parse --verify "${GITHUB_REF}^{commit}")
           test "$tagged_commit" = "$(git rev-parse HEAD)"
@@ -34,6 +38,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Support/Info.plist)
             test "$GITHUB_REF_NAME" = "v$version"
+            echo "versioned=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test
@@ -42,12 +47,14 @@ jobs:
           swift test --disable-xctest --configuration release
 
       - name: Package and verify the application
+        if: env.SIGNED_ONLY != 'true'
         id: package
         run: |
           archive=$(Scripts/package-app.sh release "$RUNNER_TEMP/stowrow-release")
           printf 'archive=%s\n' "$archive" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub prerelease
+        if: env.SIGNED_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           STOWROW_ARCHIVE: ${{ steps.package.outputs.archive }}
@@ -81,3 +88,31 @@ jobs:
                 --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
               ;;
           esac
+
+      - name: Check out the latest site and tap
+        if: steps.verify.outputs.versioned == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          path: release-site
+
+      - name: Update the feed, downloads and Homebrew cask
+        if: steps.verify.outputs.versioned == 'true'
+        working-directory: release-site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="StowRow-$GITHUB_REF_NAME-macos-arm64.zip"
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets,isDraft |
+            jq -e --arg name "$name" '(.isDraft == false) and any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)'
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS --dir "$RUNNER_TEMP/remote"
+          python3 Scripts/sync-release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/remote/SHA256SUMS"
+          git add README.md README.zh-CN.md docs/index.html docs/en/index.html docs/update.json Casks/stowrow.rb
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Point downloads at $GITHUB_REF_NAME"
+            git push origin HEAD:master
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

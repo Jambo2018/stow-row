@@ -4,6 +4,17 @@ enum StatusItemIcon {
     static let expanded = make(collapsed: false)
     static let collapsed = make(collapsed: true)
 
+    static func badged(_ base: NSImage) -> NSImage {
+        let image = NSImage(size: NSSize(width: 21, height: 16), flipped: false) { _ in
+            base.draw(at: .zero, from: .zero, operation: .sourceOver, fraction: 1)
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 16, y: 11, width: 5, height: 5)).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     private static func make(collapsed: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { _ in
             let outline = NSBezierPath(roundedRect: NSRect(x: 1, y: 1, width: 14, height: 14),

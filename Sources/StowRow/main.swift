@@ -3,235 +3,421 @@ import ServiceManagement
 import StowRowCore
 import SwiftUI
 
+@MainActor
 private final class App: NSObject, NSApplicationDelegate {
-    private let preferences = Preferences(defaults: UserDefaults(suiteName: "app.stowrow.prototype")!)
+    private let defaults = UserDefaults.standard
     private let visibility = MenuBarVisibility()
+    private let updates = UpdateChecker()
+    private let loginItem = LaunchAtLogin.system
+    private let autoHide = AutoHide()
+    private var updateTimer: Timer?
     private var status: NSStatusItem?
     private var settingsWindow: SettingsApplicationGrid.Panel?
-    private var settingsHost: NSHostingController<SettingsView>?
-    private var settingsMessage: String?
-    private let loginItem: LaunchAtLogin
-    private var layout = Layout()
+    private let model = PanelModel(language: .system(preferred: Locale.preferredLanguages))
+    private lazy var catalog = ApplicationCatalog(language: model.language)
+    private lazy var hotKeys = HotKeys { [weak self] in self?.shortcut($0) }
+    private var layout: StowRowCore.Layout
+    private var live = SwitchState(allowed: [:], owned: [])
+    private var userRevealed = false
+    private var terminating = false
+    private var pendingToggle = false
+    private var rescan: Task<Void, Never>?
 
-    private var language: Language { Language.system(preferred: Locale.preferredLanguages) }
-
-    init(loginItem: LaunchAtLogin = .system) {
-        self.loginItem = loginItem
+    override init() {
+        let old = Preferences(defaults: UserDefaults(suiteName: "app.stowrow.prototype")!)
+        layout = Preferences(defaults: .standard).savedLayout ?? old.layout
+        super.init()
+        model.action = { [weak self] action in self?.handle(action) }
+        model.scheduleChanged = { [weak self] in self?.scheduleCollapse() }
     }
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        layout = preferences.layout
-        try? visibility.restore()
+    private func t(_ en: String, _ zh: String) -> String { model.language.string(en, zh) }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let id = Bundle.main.bundleIdentifier,
+           let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: {
+               $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated
+           }) {
+            other.activate()
+            exit(0)
+        }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
             button.target = self
             button.action = #selector(statusClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseDown])
-
-            let settingsView = StatusItemSettingsView(frame: button.bounds)
-            settingsView.autoresizingMask = [.width, .height]
-            settingsView.openSettings = { [weak self] in self?.openSettingsAfterStatusClick() }
-            button.addSubview(settingsView)
+            let overlay = StatusItemSettingsView(frame: button.bounds)
+            overlay.autoresizingMask = [.width, .height]
+            overlay.openSettings = { [weak self] in self?.openSettingsAfterStatusClick() }
+            button.addSubview(overlay)
         }
         status = item
         updateStatusButton()
-
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(didWake(_:)), name: NSWorkspace.didWakeNotification, object: nil
-        )
+        refreshLogin()
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+        center.addObserver(self, selector: #selector(didLaunchApp), name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        center.addObserver(self, selector: #selector(didTerminateApp), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(displaysChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        checkForUpdates()
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkForUpdates() }
+        }
+        performOperation {
+            if self.defaults.bool(forKey: "hotKeys") { self.configureKeys(true) }
+            let existing = try await self.visibility.pending()
+            if existing.isEmpty, !(await self.visibility.hasAccessGrant()) {
+                self.model.page = .welcome
+                self.showSettings()
+                return
+            }
+            try await self.connect()
+            if self.model.message != nil { self.showSettings() }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        showSettings()
+        openPanel()
         return false
     }
 
-    private func t(_ english: String, _ chinese: String) -> String {
-        language.string(english, chinese)
-    }
-
-    private func updateStatusButton() {
-        guard let button = status?.button else { return }
-        let collapsed = visibility.hasChangesToRestore
-        let label: String
-        if collapsed {
-            label = t("StowRow · Show hidden icons", "StowRow · 显示已收起图标")
-        } else {
-            label = t("StowRow · Hide selected icons", "StowRow · 收起所选图标")
-        }
-        button.image = collapsed ? StatusItemIcon.collapsed : StatusItemIcon.expanded
-        button.imagePosition = .imageOnly
-        button.toolTip = label + t(" · Right-click for settings", " · 右键打开设置")
-        button.setAccessibilityLabel(label)
-    }
-
-    @objc private func statusClicked() {
-        if StatusItemSettingsView.isSettingsClick(NSApp.currentEvent,
-                                                 controlPressed: NSEvent.modifierFlags.contains(.control)) {
-            openSettingsAfterStatusClick()
-        } else {
-            toggleVisibility()
-        }
-    }
-
-    private func openSettingsAfterStatusClick() {
-        let clickLocation = NSEvent.mouseLocation
-        DispatchQueue.main.async { [weak self] in
-            self?.showSettings(clickLocation: clickLocation)
-        }
-    }
-
-    private func toggleVisibility() {
-        settingsMessage = nil
-        do {
-            if visibility.hasChangesToRestore {
-                try visibility.restore()
-            } else {
-                guard !layout.hiddenBundleIdentifiers.isEmpty else {
-                    showSettings()
-                    return
-                }
-                let registered = try visibility.states()
-                let entries = applicationEntries(registered: registered)
-                let selected = hiddenSwitches(in: entries, layout: layout, registered: registered)
-                if try visibility.hide(selected) == 0 {
-                    settingsMessage = t("Choose an app whose icon is enabled in macOS.", "请选择一个在系统设置中已打开菜单栏图标的应用。")
-                    showSettings()
-                }
+    private func performOperation(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !model.busy, !terminating else { return }
+        model.busy = true
+        model.message = nil
+        autoHide.stop()
+        Task {
+            do { try await operation() }
+            catch {
+                await self.report(error)
+                self.pendingToggle = false
             }
-            refresh()
-        } catch {
-            reportVisibilityError()
-            updateStatusButton()
+            self.model.busy = false
+            self.updateStatusButton()
+            if self.terminating { await self.finishQuit(); return }
+            self.scheduleCollapse()
+            if self.pendingToggle && !self.model.busy {
+                self.pendingToggle = false
+                self.toggleVisibility()
+            }
+        }
+    }
+
+    private func connect() async throws {
+        let pending = try await visibility.pending()
+        if !pending.isEmpty { model.needsRecovery = true }
+        live = pending.isEmpty ? try await visibility.inspect() : try await visibility.apply(nil)
+        model.hasAccess = true
+        model.page = .layout
+        model.needsRecovery = !live.unresolved.isEmpty
+        model.pending = live.unresolved.sorted()
+        model.mode = .expanded
+        model.isPaused = false
+        refreshApps()
+        guard !model.needsRecovery else { showSettings(); return }
+        try await reconcile(launch: true)
+    }
+
+    private func refreshApps() {
+        let entries = catalog.entries(registered: live.allowed, layout: layout)
+        model.apps = catalog.applications(entries, layout: layout, switches: live, mode: model.mode)
+        model.usesPermanent = layout.usesPermanentGroup
+        if model.usesPermanent { model.thirdGroup = true }
+        refreshLogin()
+    }
+
+    private func reconcile(launch: Bool = false) async throws {
+        guard model.hasAccess, !model.needsRecovery else { return }
+        if !launch { live = try await visibility.inspect(); refreshApps() }
+        guard live.unresolved.isEmpty else { throw VisibilityIssue.recoveryRequired }
+
+        let ids = Set(model.apps.filter { $0.state != .unregistered }.map(\.id))
+        let known = Set(defaults.stringArray(forKey: "knownApps") ?? Array(ids))
+        let added = ids.subtracting(known)
+        var next = layout
+        model.newApps.formIntersection(ids)
+        if model.policy != .ask { model.newApps.removeAll() }
+        if !model.isPaused {
+            let newApps = model.apps.filter { added.contains($0.id) && $0.state == .enabled && !$0.isAssigned }
+            switch model.policy {
+            case .show: break
+            case .ask:
+                model.newApps.formUnion(newApps.map(\.id))
+                if !newApps.isEmpty && model.page != .settings { model.page = .layout; showSettings() }
+            case .hide:
+                for app in newApps { next.move(app.id, to: .tucked) }
+            }
+        }
+        let mode: RevealMode = launch && model.startHidden && next.hiddenBundleIdentifiers.count > 0
+            ? .collapsed : model.mode
+        if !model.isPaused {
+            try await transition(to: mode, layout: next)
+            defaults.set(Array(known.union(ids).subtracting(model.newApps)), forKey: "knownApps")
+        }
+    }
+
+    // Stage the layout until IO has succeeded. A failed edit leaves the last good layout intact.
+    private func transition(to mode: RevealMode, layout proposed: StowRowCore.Layout? = nil) async throws {
+        guard model.hasAccess && !model.needsRecovery else { throw VisibilityIssue.recoveryRequired }
+        let target = proposed ?? layout
+        let entries = catalog.entries(registered: live.allowed, layout: target)
+        let plan = mode.plan(entries.map(\.family), layout: target, registered: live.allowed)
+        let encoded = target != layout ? try JSONEncoder().encode(target) : nil
+        // Layout edits while paused only save assignments until the user resumes.
+        let editingWhilePaused = model.isPaused && proposed != nil
+        let result = editingWhilePaused ? live : try await visibility.apply(plan)
+        if let encoded {
+            defaults.set(encoded, forKey: "layout")
+            layout = target
+        }
+        live = result
+        model.mode = editingWhilePaused ? .all : mode
+        refreshApps()
+        if model.mode == .collapsed && plan.hiding.isEmpty {
+            if target.hiddenBundleIdentifiers.isEmpty { model.mode = .expanded; return }
+            model.mode = .expanded
+            model.message = t("No menu bar switches found. Start the assigned apps first.", "未找到菜单栏开关，请先启动已分组的应用。")
             showSettings()
         }
     }
 
-    private func canManage(_ id: String) -> Bool {
-        id != Bundle.main.bundleIdentifier && !id.hasPrefix("com.apple.")
+    private func restore() async throws {
+        if !live.owned.isEmpty { model.needsRecovery = true }
+        live = try await visibility.apply(nil)
+        model.pending = live.unresolved.sorted()
+        model.needsRecovery = !model.pending.isEmpty
+        model.hasAccess = true
+        userRevealed = false
+        model.isPaused = true
+        model.mode = .all
+        refreshApps()
+        if model.needsRecovery {
+            model.page = .layout
+            showSettings()
+        }
     }
 
-    private struct ApplicationEntry {
-        let url: URL
-        var family: ApplicationFamily
-    }
-
-    private func owner(for identifier: String, locatedAt url: URL?, locate: (String) -> URL?) -> (String, URL)? {
-        let outerURL = url.flatMap { ApplicationFamily.outerApplicationURL(containing: $0.resolvingSymlinksInPath()) }
-        let outerID = outerURL.flatMap { Bundle(url: $0)?.bundleIdentifier }
-        if let outerURL, let outerID, outerID != identifier {
-            return (outerID, outerURL)
-        }
-
-        // Launch Services can report an embedded helper without its bundle path.
-        let knownOwners: [String]
-        switch identifier {
-        case "com.tencent.flue.WeChatAppEx", "com.tencent.xinWeChat.WeChatHelper", "com.tencent.xinWeChat.xplayer":
-            knownOwners = ["com.tencent.xinWeChat"]
-        case "cn.wps.wpscloudsvr", "cn.wps.wpslaunchhelper":
-            knownOwners = ["com.kingsoft.wpsoffice.mac", "com.kingsoft.wpsoffice.mac.global"]
-        default:
-            guard let outerURL, let outerID else { return nil }
-            return (outerID, outerURL)
-        }
-
-        for ownerID in knownOwners {
-            if let ownerURL = locate(ownerID), Bundle(url: ownerURL)?.bundleIdentifier == ownerID {
-                return (ownerID, ownerURL)
+    private func toggleVisibility() {
+        // A click can arrive while an app launch or opening the panel refreshes the
+        // switches. Keep it until the current edit finishes; two clicks cancel out.
+        guard !terminating else { return }
+        if model.busy { pendingToggle.toggle(); return }
+        guard model.canEdit else { openPanel(); return }
+        performOperation { [self] in
+            // A new status item can register after the launch scan, or before it fires.
+            // Resolve this click against macOS, not the last panel snapshot.
+            let current = try await visibility.inspect()
+            guard current.unresolved.isEmpty else { throw VisibilityIssue.recoveryRequired }
+            if current != live {
+                live = current
+                refreshApps()
             }
-        }
-        return nil
-    }
-
-    private func applicationEntries(registered: [String: Bool]?) -> [ApplicationEntry] {
-        let workspace = NSWorkspace.shared
-        var running: [String: NSRunningApplication] = [:]
-        for app in workspace.runningApplications {
-            guard let identifier = app.bundleIdentifier, canManage(identifier) else { continue }
-            if running[identifier]?.bundleURL == nil {
-                running[identifier] = app
-            }
-        }
-        func locate(_ identifier: String) -> URL? {
-            running[identifier]?.bundleURL
-                ?? workspace.urlForApplication(withBundleIdentifier: identifier)
-                ?? running[identifier]?.executableURL
-        }
-        let candidates = registered.map { Set($0.keys) } ?? Set(running.compactMap { identifier, app in
-            app.activationPolicy == .prohibited ? nil : identifier
-        })
-
-        var entries: [String: ApplicationEntry] = [:]
-        let identifiers = candidates.union(layout.hiddenBundleIdentifiers)
-        for identifier in identifiers where canManage(identifier) {
-            guard let (ownerID, ownerURL) = owner(for: identifier, locatedAt: locate(identifier), locate: locate),
-                  canManage(ownerID) else { continue }
-            if entries[ownerID] == nil {
-                entries[ownerID] = ApplicationEntry(url: ownerURL, family: ApplicationFamily(identifier: ownerID))
-            }
-            entries[ownerID]?.family.members.insert(identifier)
-        }
-        return Array(entries.values)
-    }
-
-    private func hiddenSwitches(in entries: [ApplicationEntry], layout: StowRowCore.Layout, registered: [String: Bool]) -> Set<String> {
-        var selected = Set<String>()
-        for entry in entries where layout.group(for: entry.family) == .tucked {
-            selected.formUnion(entry.family.registeredMembers(in: registered))
-        }
-        return selected
-    }
-
-    private func settingsApplications(_ entries: [ApplicationEntry], registered: [String: Bool]?,
-                                      managed: Set<String>) -> [SettingsApplication] {
-        entries.map { entry in
-            let app = NSRunningApplication.runningApplications(withBundleIdentifier: entry.family.identifier).first
-            let bundle = Bundle(url: entry.url)
-            let name: String
-            switch entry.family.identifier {
-            case "com.kingsoft.wpsoffice.mac", "com.kingsoft.wpsoffice.mac.global":
-                name = "WPS Office"
-            case "com.tencent.xinWeChat":
-                name = t("WeChat", "微信")
-            default:
-                name = app?.localizedName
-                    ?? bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-                    ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
-                    ?? entry.url.deletingPathExtension().lastPathComponent
-            }
-            let switches = entry.family.registeredMembers(in: registered ?? [:])
-            let disabled = !switches.isEmpty && switches.allSatisfy { registered?[$0] == false && !managed.contains($0) }
-            return SettingsApplication(id: entry.family.identifier, name: name,
-                                       icon: NSWorkspace.shared.icon(forFile: entry.url.path),
-                                       group: layout.group(for: entry.family), isDisabledInSystemSettings: disabled)
-        }.sorted { lhs, rhs in
-            let order = lhs.name.localizedStandardCompare(rhs.name)
-            return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
+            guard model.canToggleGroup else { return }
+            let mode: RevealMode = model.mode.isCollapsed || !model.hasTargets ? .expanded : .collapsed
+            try await transition(to: mode)
+            model.isPaused = false
+            userRevealed = mode == .expanded
+            if model.page == .quick { settingsWindow?.orderOut(nil) }
         }
     }
 
-    private func makeSettingsView() -> SettingsView {
-        let registered = try? visibility.states()
-        let managed = (try? visibility.recordedIdentifiers()) ?? []
-        let entries = applicationEntries(registered: registered)
-        let loginStatus = loginItem.status()
-        let approvalMessage = loginStatus == .requiresApproval
-            ? t("Allow StowRow in System Settings → General → Login Items & Extensions.",
-                "请在「系统设置 → 通用 → 登录项与扩展」中允许 StowRow。")
-            : nil
-        return SettingsView(
-            language: language,
-            launchesAtLogin: LaunchAtLogin.isSelected(loginStatus),
-            apps: settingsApplications(entries, registered: registered, managed: managed),
-            hasAccess: registered != nil,
-            message: settingsMessage ?? approvalMessage,
-            move: { [weak self] in self?.move($0, to: $1) ?? false },
-            requestLaunchAtLogin: { [weak self] in self?.confirmLaunchAtLogin($0) },
-            requestAccess: { [weak self] in self?.requestFolderAccess() },
-            quit: { NSApp.terminate(nil) }
-        )
+    private func reveal(_ id: String) {
+        guard model.canEdit, model.revealable.contains(where: { $0.id == id }) else { return }
+        performOperation {
+            try await self.transition(to: .single(id, fromCollapsed: self.model.mode.isCollapsed))
+            self.userRevealed = true
+            self.settingsWindow?.orderOut(nil)
+        }
     }
+
+    private func move(_ id: String, to group: StowRowCore.Group) {
+        guard model.canEdit,
+              let entry = catalog.entries(registered: live.allowed, layout: layout).first(where: { $0.family.identifier == id })
+        else { return }
+        var next = layout
+        next.move(entry.family, to: group)
+        performOperation {
+            try await self.transition(to: self.model.mode, layout: next)
+            self.acknowledge(id)
+        }
+    }
+
+    private func acknowledge(_ id: String) {
+        model.newApps.remove(id)
+        let known = Set(defaults.stringArray(forKey: "knownApps") ?? [])
+        defaults.set(Array(known.union([id])), forKey: "knownApps")
+    }
+
+    private func handle(_ action: PanelAction) {
+        switch action {
+        case .toggle: toggleVisibility()
+        case .showAll:
+            performOperation { try await self.transition(to: .all); self.model.isPaused = false; self.userRevealed = true }
+        case .restore: performOperation { try await self.restore() }
+        case .retry: performOperation { try await self.connect() }
+        case .reveal(let id): reveal(id)
+        case .move(let id, let group): move(id, to: group)
+        case .acknowledge(let id): acknowledge(id)
+        case .access: requestFolderAccess()
+        case .systemSettings:
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!)
+        case .login(let enabled): confirmLaunchAtLogin(enabled)
+        case .hotKeys(let enabled): configureKeys(enabled)
+        case .update: checkForUpdates(manually: true)
+        case .ignoreUpdate: updates.ignore(); updateStatusButton()
+        case .quit: NSApp.terminate(nil)
+        }
+    }
+
+    private func report(_ error: Error) async {
+        let pending = try? await visibility.pending()
+        model.pending = pending?.sorted() ?? []
+        let state = try? await visibility.inspect()
+        let issue = error as? VisibilityIssue
+        model.needsRecovery = pending == nil || issue == .recoveryRequired ||
+            (!(pending?.isEmpty ?? true) && (pending != live.owned || state == nil || state?.unresolved.isEmpty == false ||
+                                           model.needsRecovery || !model.hasAccess))
+        if let state {
+            live = state
+            model.hasAccess = true
+            refreshApps()
+        } else { model.hasAccess = false }
+        model.page = .layout
+        switch issue {
+        case .access:
+            model.message = t("Folder access failed. Choose the Control Center folder again.", "文件夹访问失败，请重新选择 Control Center 文件夹。")
+        case .conflict:
+            model.message = t("Settings changed during the edit. Check the layout and retry.", "系统设置刚刚发生变化，请检查后重试。")
+        case .timedOut:
+            model.message = t("macOS did not respond in time. Retry.", "系统响应超时，请重试。")
+        case .journal:
+            model.message = t("Cannot read or save the recovery record. Check the switches manually.", "无法读写恢复记录，请手动核对系统开关。")
+        case .recoveryRequired:
+            model.message = t("Some switches are missing. Restart the affected apps and retry.", "部分开关缺失，请重新打开相关应用并重试。")
+        case .rejected:
+            model.message = t("macOS did not apply all changes. Check Menu Bar settings.", "系统未应用所有更改，请核对菜单栏设置。")
+        case nil:
+            model.message = error is MenuBarSwitches.UnsupportedFormat
+                ? t("Unsupported menu bar settings format. No further writes.", "无法识别系统菜单栏格式，已停止写入。")
+                : error.localizedDescription
+        }
+        showSettings()
+    }
+
+    private func scheduleCollapse() {
+        autoHide.stop()
+        guard userRevealed, model.canEdit, !model.isPaused, model.hasTargets,
+              let delay = model.mode.rehideDelay(configured: model.delay) else { return }
+        autoHide.start(seconds: delay, panel: settingsWindow) { [weak self] in
+            guard let self, self.model.canEdit else { return }
+            let next: RevealMode = self.model.mode.isExpandedSingle ? .expanded : .collapsed
+            self.userRevealed = false
+            self.performOperation { try await self.transition(to: next) }
+        }
+    }
+
+    private func configureKeys(_ enabled: Bool) {
+        model.hotKeys = hotKeys.setEnabled(enabled) && enabled
+        defaults.set(model.hotKeys, forKey: "hotKeys")
+        if enabled && !model.hotKeys {
+            model.message = t("Shortcut unavailable. Check for conflicts.", "快捷键已被占用，请检查冲突。")
+        }
+    }
+
+    private func shortcut(_ key: HotKeys.Action) {
+        guard settingsWindow?.attachedSheet == nil else { return }
+        switch key {
+        case .toggle: toggleVisibility()
+        case .search:
+            openPanel()
+            model.searchRequest += 1
+        case .quick: openPanel(quick: true)
+        }
+    }
+
+    @objc private func didWake() {
+        checkForUpdates()
+        queueScan()
+    }
+
+    @objc private func didLaunchApp() { queueScan() }
+
+    @objc private func didTerminateApp() {
+        if model.canEdit { refreshApps() }
+        else { queueScan() }
+    }
+
+    private func queueScan() {
+        guard model.hasAccess && !model.needsRecovery else { return }
+        rescan?.cancel()
+        rescan = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            if model.busy { queueScan(); return }
+            performOperation { try await self.reconcile() }
+        }
+    }
+
+    @objc private func displaysChanged() {
+        if settingsWindow?.isVisible == true { showSettings() }
+    }
+
+    private func checkForUpdates(manually: Bool = false) {
+        guard manually || model.checkDaily else { return }
+        updates.check(manually: manually) { [weak self] in self?.updateStatusButton() }
+    }
+
+    private func updateStatusButton() {
+        guard let button = status?.button else { return }
+        let collapsed = model.mode.isCollapsed
+        var label = collapsed ? t("Show hidden apps", "展开隐藏组") : t("Hide selected apps", "收起隐藏组")
+        if model.needsRecovery { label = t("Restore pending", "图标待恢复") }
+        else if !model.hasAccess { label = t("Menu bar access needed", "需要菜单栏授权") }
+        else if model.mode == .all { label = t("Resume hiding", "恢复收起") }
+        else if !model.hasTuckedTargets {
+            label = model.hasTargets
+                ? t("Option-click to reveal Always hidden apps", "按住 Option 点击以显示「始终隐藏」的应用")
+                : t("No hidden apps to toggle", "没有可切换的隐藏应用")
+        }
+        let icon = collapsed ? StatusItemIcon.collapsed : StatusItemIcon.expanded
+        if model.needsRecovery {
+            button.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: label)
+        } else if updates.available != nil || !model.newApps.isEmpty {
+            button.image = StatusItemIcon.badged(icon)
+            label += updates.available != nil ? t(" · Update available", " · 有新版本") : t(" · New apps", " · 有新增应用")
+        } else { button.image = icon }
+        button.imagePosition = .imageOnly
+        button.toolTip = "StowRow · " + label + t(" · Right-click for settings", " · 右键打开设置")
+        button.setAccessibilityLabel(button.toolTip)
+    }
+
+    @objc private func statusClicked() {
+        if StatusItemSettingsView.isSettingsClick(NSApp.currentEvent, controlPressed: NSEvent.modifierFlags.contains(.control)) {
+            openSettingsAfterStatusClick()
+        } else if NSEvent.modifierFlags.contains(.option), model.canEdit {
+            handle(.showAll)
+        } else if model.secondRow && !model.revealable.isEmpty {
+            openPanel(quick: true)
+        } else { toggleVisibility() }
+    }
+
+    private func openSettingsAfterStatusClick() {
+        let point = NSEvent.mouseLocation
+        DispatchQueue.main.async { [weak self] in self?.openPanel(point: point) }
+    }
+
+    private func openPanel(quick: Bool = false, point: NSPoint? = nil) {
+        guard settingsWindow?.attachedSheet == nil else { return }
+        model.query = ""
+        if model.hasAccess || model.needsRecovery {
+            model.page = quick && model.canEdit && !model.revealable.isEmpty ? .quick : .layout
+        }
+        showSettings(clickLocation: point ?? NSEvent.mouseLocation)
+        if model.canEdit { performOperation { try await self.reconcile() } }
+    }
+
+    private func makeSettingsView() -> SettingsView { SettingsView(model: model, updates: updates) }
 
     private func settingsFrame(clickLocation: NSPoint?) -> NSRect? {
         let buttonLocation = status?.button.flatMap { button -> NSPoint? in
@@ -260,14 +446,13 @@ private final class App: NSObject, NSApplicationDelegate {
         } else {
             anchorX = buttonLocation.flatMap { buttonScreen == nil ? nil : $0.x }
         }
-        return SettingsPanelPlacement.frame(size: NSSize(width: 360, height: 552),
+        return SettingsPanelPlacement.frame(size: NSSize(width: 396, height: model.page == .quick ? 104 : 532),
                                             in: screen.visibleFrame, anchorX: anchorX)
     }
 
     private func showSettings(clickLocation: NSPoint? = nil) {
         guard let frame = settingsFrame(clickLocation: clickLocation) else { return }
-        if let settingsWindow, let settingsHost {
-            settingsHost.rootView = makeSettingsView()
+        if let settingsWindow {
             settingsWindow.title = t("StowRow Settings", "StowRow 设置")
             settingsWindow.setFrame(frame, display: true)
             settingsWindow.present()
@@ -276,25 +461,6 @@ private final class App: NSObject, NSApplicationDelegate {
 
         let host = NSHostingController(rootView: makeSettingsView())
         host.sizingOptions = []
-        let material = NSVisualEffectView()
-        material.material = .popover
-        material.blendingMode = .behindWindow
-        material.state = .active
-        material.wantsLayer = true
-        material.layer?.cornerRadius = 16
-        material.layer?.masksToBounds = true
-
-        let content = NSViewController()
-        content.view = material
-        content.addChild(host)
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        material.addSubview(host.view)
-        NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: material.leadingAnchor),
-            host.view.trailingAnchor.constraint(equalTo: material.trailingAnchor),
-            host.view.topAnchor.constraint(equalTo: material.topAnchor),
-            host.view.bottomAnchor.constraint(equalTo: material.bottomAnchor)
-        ])
 
         let window = SettingsApplicationGrid.Panel(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
@@ -308,49 +474,16 @@ private final class App: NSObject, NSApplicationDelegate {
         window.hasShadow = true
         window.level = .floating
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        window.contentViewController = content
+        window.contentViewController = host
         window.setFrame(frame, display: true)
-        settingsHost = host
         settingsWindow = window
         window.present()
-    }
-
-    private func refresh() {
-        updateStatusButton()
-        if settingsWindow?.isVisible == true {
-            settingsWindow?.title = t("StowRow Settings", "StowRow 设置")
-            settingsHost?.rootView = makeSettingsView()
-        }
-    }
-
-    private func move(_ id: String, to group: StowRowCore.Group) -> Bool {
-        let registered = try? visibility.states()
-        let entries = applicationEntries(registered: registered)
-        guard let family = entries.first(where: { $0.family.identifier == id })?.family,
-              layout.group(for: family) != group else { return false }
-        var updated = layout
-        updated.move(family, to: group)
-        settingsMessage = nil
-        do {
-            if visibility.hasChangesToRestore {
-                guard let registered else { throw MenuBarVisibility.Failure.accessRequired }
-                _ = try visibility.hide(hiddenSwitches(in: entries, layout: updated, registered: registered))
-            }
-            layout = updated
-            preferences.layout = layout
-            refresh()
-            return true
-        } catch {
-            reportVisibilityError()
-            refresh()
-            return false
-        }
     }
 
     private func confirmLaunchAtLogin(_ enabled: Bool) {
         guard let window = settingsWindow, window.attachedSheet == nil else { return }
         guard enabled != LaunchAtLogin.isSelected(loginItem.status()) else {
-            refresh()
+            refreshLogin()
             return
         }
 
@@ -368,93 +501,99 @@ private final class App: NSObject, NSApplicationDelegate {
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             if response == .alertFirstButtonReturn {
-                self.settingsMessage = nil
+                self.model.message = nil
                 do {
                     try self.loginItem.setEnabled(enabled)
                 } catch {
-                    self.settingsMessage = self.t(
+                    self.model.message = self.t(
                         "Couldn’t change login behavior. Check System Settings → General → Login Items & Extensions.",
                         "未能更改登录时启动设置。请检查「系统设置 → 通用 → 登录项与扩展」。"
                     )
                 }
             }
-            self.refresh()
+            self.refreshLogin()
         }
+    }
+
+
+    private func refreshLogin() {
+        let state = loginItem.status()
+        model.login = LaunchAtLogin.isSelected(state)
+        model.approvalNeeded = state == .requiresApproval
     }
 
     private func requestFolderAccess() {
+        guard let window = settingsWindow else { return }
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.directoryURL = visibility.settingsFolder
-        panel.message = t(
-            "Select this Control Center folder to let StowRow change per-app menu bar switches.",
-            "请选择当前的 Control Center 文件夹，让 StowRow 修改逐应用菜单栏显示开关。"
-        )
+        panel.directoryURL = MenuBarVisibility.settingsFolder
+        panel.message = t("Confirm this Control Center folder to manage per-app menu bar switches.",
+                          "确认当前 Control Center 文件夹，允许管理逐应用菜单栏显示开关。")
         panel.prompt = t("Allow Access", "允许访问")
-        guard let settingsWindow else { return }
-        panel.beginSheetModal(for: settingsWindow) { [weak self] response in
+        panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
-            do {
-                try self.visibility.rememberAccess(to: url)
-                try self.visibility.restore()
-                self.settingsMessage = nil
-            } catch {
-                self.reportVisibilityError()
+            self.performOperation {
+                try await self.visibility.rememberAccess(to: url)
+                try await self.connect()
             }
-            self.refresh()
         }
-    }
-
-    private func reportVisibilityError() {
-        settingsMessage = t(
-            "Couldn’t update the menu bar. Check Control Center folder access or the app switches in System Settings → Menu Bar.",
-            "未能更新菜单栏。请检查 Control Center 文件夹授权，或在「系统设置 → 菜单栏」中查看应用开关。"
-        )
-    }
-
-    @objc private func didWake(_ notification: Notification) {
-        refresh()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !terminating {
+            terminating = true
+            autoHide.stop()
+            if !model.busy { Task { await self.finishQuit() } }
+        }
+        return .terminateLater
+    }
+
+    private func finishQuit() async {
         do {
-            try visibility.restore()
-            return .terminateNow
+            if try await !visibility.pending().isEmpty {
+                model.needsRecovery = true
+                let state = try await visibility.apply(nil)
+                guard state.owned.isEmpty else { throw VisibilityIssue.recoveryRequired }
+            }
+            NSApp.reply(toApplicationShouldTerminate: true)
         } catch {
+            await report(error)
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = t("Couldn’t restore menu bar icons", "未能恢复菜单栏图标")
-            alert.informativeText = t(
-                "Keep StowRow open to retry, or quit and let it try again next time it opens.",
-                "可保留 StowRow 以重试，或退出并在下次启动时再次尝试恢复。"
-            )
-            alert.addButton(withTitle: t("Keep StowRow Open", "保留 StowRow"))
+            alert.messageText = t("Some icons could not be restored", "部分图标未能恢复")
+            alert.informativeText = t("Stay open to retry, or quit and reopen StowRow before uninstalling.",
+                                      "保留应用以重试，或退出后重新打开 StowRow。请先恢复再卸载。")
+            alert.addButton(withTitle: t("Keep Open", "保留 StowRow"))
             alert.addButton(withTitle: t("Quit", "退出"))
-            return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+            let quit = alert.runModal() == .alertSecondButtonReturn
+            terminating = quit
+            NSApp.reply(toApplicationShouldTerminate: quit)
         }
     }
+    func applicationWillTerminate(_ notification: Notification) {
+        _ = hotKeys.setEnabled(false)
+        updateTimer?.invalidate()
+        autoHide.stop()
+    }
 }
-
 if CommandLine.arguments.dropFirst() == ["--self-check"] {
     var layout = Layout()
     layout.move("example.preview-only", to: .tucked)
-    var mode = PreviewMode.grouped
-    mode.toggleShowAll()
-    guard layout.group(for: "example.preview-only") == .tucked,
-          !mode.showsGroups,
+    layout.move("example.private", to: .permanent)
+    let apps = [ApplicationFamily(identifier: "example.preview-only"), ApplicationFamily(identifier: "example.private")]
+    let registered = ["example.preview-only": false, "example.private": true]
+    guard RevealMode.collapsed.selection(apps, layout: layout, registered: registered).count == 2,
+          RevealMode.expanded.plan(apps, layout: layout, registered: registered).showing == ["example.preview-only"],
+          RevealMode.all.selection(apps, layout: layout, registered: registered).isEmpty,
           Language.system(preferred: ["zh-Hans-CN"]) == .simplifiedChinese else { exit(1) }
-    mode.togglePause()
-    mode.didWake()
-    guard !mode.canMoveItems, layout.group(for: "example.preview-only") == .tucked else { exit(1) }
-    mode.togglePause()
-    layout.reset()
-    guard mode.showsGroups, layout.group(for: "example.preview-only") == .visible else { exit(1) }
     print("StowRow self-check passed")
 } else {
-    let application = NSApplication.shared
-    application.setActivationPolicy(.accessory)
-    let delegate = App()
-    application.delegate = delegate
-    withExtendedLifetime(delegate) { application.run() }
+    MainActor.assumeIsolated {
+        let application = NSApplication.shared
+        application.setActivationPolicy(.accessory)
+        let delegate = App()
+        application.delegate = delegate
+        withExtendedLifetime(delegate) { application.run() }
+    }
 }

@@ -6,9 +6,9 @@ struct SettingsApplicationGrid: NSViewRepresentable {
     let title: String
     let apps: [SettingsApplication]
     let group: StowRowCore.Group
-    let otherGroup: StowRowCore.Group
-    let moveLabel: String
-    let disabledLabel: String
+    let groups: [StowRowCore.Group]
+    let language: Language
+    let reveal: (String) -> Void
     let move: (String, StowRowCore.Group) -> Bool
 
     private static let dragType = NSPasteboard.PasteboardType("io.github.jambo2018.stowrow.application")
@@ -195,13 +195,14 @@ struct SettingsApplicationGrid: NSViewRepresentable {
         }
 
         private let nameBubble = NameBubble()
-        private let nameLabel = NameLabel(wrappingLabelWithString: "")
+        private let nameLabel = NameLabel(labelWithString: "")
         private let horizontalPadding: CGFloat = 6
         private let verticalPadding: CGFloat = 3
 
         func installNameBubble() {
             nameLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
             nameLabel.alignment = .center
+            nameLabel.lineBreakMode = .byTruncatingTail
             nameLabel.setAccessibilityElement(false)
             nameBubble.wantsLayer = true
             nameBubble.layer?.cornerRadius = 5
@@ -246,17 +247,17 @@ struct SettingsApplicationGrid: NSViewRepresentable {
             }
 
             nameLabel.stringValue = name
-            nameLabel.preferredMaxLayoutWidth = 0
-            let width = min(nameLabel.intrinsicContentSize.width + horizontalInsets, viewport.width)
-            nameLabel.preferredMaxLayoutWidth = width - horizontalInsets
-            let height = min(nameLabel.intrinsicContentSize.height + verticalInsets, viewport.height)
+            let size = nameLabel.intrinsicContentSize
+            let width = min(ceil(size.width) + horizontalInsets, viewport.width)
+            let height = min(ceil(size.height) + verticalInsets, viewport.height)
             let x = min(max(tileFrame.midX - width / 2, viewport.minX), viewport.maxX - width)
             let below = isFlipped ? tileFrame.maxY + 3 : tileFrame.minY - height - 3
             let above = isFlipped ? tileFrame.minY - height - 3 : tileFrame.maxY + 3
             let maxY = viewport.maxY - height
             let y = below >= viewport.minY && below <= maxY ? below : above
             nameBubble.frame = NSRect(x: x, y: min(max(y, viewport.minY), maxY), width: width, height: height)
-            nameLabel.frame = nameBubble.bounds.insetBy(dx: horizontalPadding, dy: verticalPadding)
+            // The centered field already has text insets. Keep the full width for CJK glyphs.
+            nameLabel.frame = nameBubble.bounds.insetBy(dx: 0, dy: verticalPadding)
             nameBubble.isHidden = false
         }
     }
@@ -290,12 +291,12 @@ struct SettingsApplicationGrid: NSViewRepresentable {
             }
         }
 
-        func configure(_ app: SettingsApplication, disabledLabel: String, moveLabel: String, move: @escaping () -> Bool) {
+        func configure(_ app: SettingsApplication, language: Language, actions: [NSAccessibilityCustomAction]) {
             imageView?.image = app.icon ?? NSImage(systemSymbolName: "app", accessibilityDescription: nil)
-            imageView?.alphaValue = app.isDisabledInSystemSettings ? 0.45 : 1
+            imageView?.alphaValue = CGFloat(app.iconOpacity)
             view.setAccessibilityLabel(app.name)
-            view.setAccessibilityValue(app.isDisabledInSystemSettings ? disabledLabel : nil)
-            view.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: moveLabel, handler: move)])
+            view.setAccessibilityValue(app.detail(language))
+            view.setAccessibilityCustomActions(actions)
         }
     }
 
@@ -311,16 +312,19 @@ struct SettingsApplicationGrid: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let icon = collectionView.makeItem(withIdentifier: SettingsApplicationGrid.tileIdentifier, for: indexPath)
             let app = grid.apps[indexPath.item]
-            (icon as? ApplicationIcon)?.configure(app, disabledLabel: grid.disabledLabel, moveLabel: grid.moveLabel) { [weak self] in
-                guard let self else { return false }
-                return self.grid.move(app.id, self.grid.otherGroup)
+            let actions = targets(for: app).map { group in
+                NSAccessibilityCustomAction(name: title(for: group)) { [weak self] in
+                    self?.grid.move(app.id, group) ?? false
+                }
             }
+            (icon as? ApplicationIcon)?.configure(app, language: grid.language, actions: actions)
             return icon
         }
 
         func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> (any NSPasteboardWriting)? {
+            let app = grid.apps[indexPath.item]
             let item = NSPasteboardItem()
-            item.setString(grid.apps[indexPath.item].id, forType: SettingsApplicationGrid.dragType)
+            item.setString(app.id, forType: SettingsApplicationGrid.dragType)
             return item
         }
 
@@ -347,23 +351,45 @@ struct SettingsApplicationGrid: NSViewRepresentable {
 
         func name(for index: Int) -> String? {
             guard grid.apps.indices.contains(index) else { return nil }
-            let app = grid.apps[index]
-            return app.isDisabledInSystemSettings ? "\(app.name) · \(grid.disabledLabel)" : app.name
+            return grid.apps[index].name
+        }
+
+        private func targets(for app: SettingsApplication) -> [StowRowCore.Group] {
+            grid.groups.filter(app.canAssign)
+        }
+
+        private func title(for group: StowRowCore.Group) -> String {
+            grid.language.string("Set to ", "设为") + group.title(grid.language)
         }
 
         func menu(for index: Int) -> NSMenu? {
             guard grid.apps.indices.contains(index) else { return nil }
+            let app = grid.apps[index]
             let menu = NSMenu()
-            let item = NSMenuItem(title: grid.moveLabel, action: #selector(moveFromMenu(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = grid.apps[index].id
-            menu.addItem(item)
+            let header = app.detail(grid.language).map { "\(app.name) · \($0)" } ?? app.name
+            menu.addItem(withTitle: header, action: nil, keyEquivalent: "")
+            if app.canReveal {
+                let item = menu.addItem(withTitle: grid.language.string("Show temporarily", "临时显示"),
+                                        action: #selector(revealFromMenu(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = app.id
+            }
+            for group in targets(for: app) {
+                let item = menu.addItem(withTitle: title(for: group), action: #selector(moveFromMenu(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = (app.id, group)
+            }
             return menu
         }
 
-        @objc private func moveFromMenu(_ item: NSMenuItem) {
+        @objc private func revealFromMenu(_ item: NSMenuItem) {
             guard let id = item.representedObject as? String else { return }
-            _ = grid.move(id, grid.otherGroup)
+            grid.reveal(id)
+        }
+
+        @objc private func moveFromMenu(_ item: NSMenuItem) {
+            guard let (id, group) = item.representedObject as? (String, StowRowCore.Group) else { return }
+            _ = grid.move(id, group)
         }
     }
 }
